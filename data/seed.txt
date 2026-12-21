@@ -1,4 +1,17 @@
 # Targets scanned on every scheduled sync, even when they are not in the registry yet.
 # One GitHub repo URL or website host per line; text after # is ignored.
-# The MITNC-1.0 license repository itself:
+
+# The MITNC-1.0 license repository itself (detected, unclaimed):
 https://github.com/the-shop/mitnc
+
+# The registry itself and its own Worker site (lets.openanthropic.com):
+https://github.com/shisongsong/mitnc-registry
+https://lets.openanthropic.com
+
+# Worker sites on the openanthropic.com zone and the repos behind them:
+https://github.com/shisongsong/oh-my-share
+https://openanthropic.com
+https://github.com/shisongsong/lut-studio
+https://lut.openanthropic.com
+https://github.com/shisongsong/SpeakFun
+https://speakfun.openanthropic.com

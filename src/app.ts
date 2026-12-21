@@ -13,7 +13,7 @@ import { buildRegistryCsv, buildRegistryJson, buildResultModel } from './lib/pre
 import { findEntry, type SiteEntry } from './lib/registry';
 import { operatorRobotsTxt } from './lib/robots';
 import { buildSitemapXml } from './lib/sitemap';
-import { TDMREP_CONTENT } from './lib/mitnc-files';
+import { SITE_CLAIM_CONTENT, TDMREP_CONTENT } from './lib/mitnc-files';
 import type { RegistryStoreLike } from './lib/registry-store';
 import { renderBlocked, renderNotFound, renderSuppressed } from './views/error';
 import { renderHome } from './views/home';
@@ -293,6 +293,13 @@ export function createApp(deps: AppDeps): Hono {
     c.header('access-control-allow-origin', '*');
     c.header('cache-control', 'public, max-age=300');
     return c.body(TDMREP_CONTENT + '\n', 200, { 'content-type': 'application/json; charset=utf-8' });
+  });
+
+  // Static proof that this host is claimed in the registry (see /t/lets.openanthropic.com).
+  app.get('/.well-known/mitnc-site.json', (c) => {
+    c.header('access-control-allow-origin', '*');
+    c.header('cache-control', 'public, max-age=300');
+    return c.body(SITE_CLAIM_CONTENT + '\n', 200, { 'content-type': 'application/json; charset=utf-8' });
   });
 
   app.get('/llms.txt', async (c) => {

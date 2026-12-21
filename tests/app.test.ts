@@ -422,6 +422,13 @@ describe('self-applied opt-out', () => {
     expect(await j(tdm)).toEqual([{ location: '/', 'tdm-reservation': 1 }]);
     const home = await app.request('/');
     expect(home.headers.get('tdm-reservation')).toBe('1');
+
+    const claim = await app.request('/.well-known/mitnc-site.json');
+    expect(claim.status).toBe(200);
+    expect(claim.headers.get('content-type')).toContain('application/json');
+    expect(await j(claim)).toEqual({ mitnc: '1.0', claim: 'site' });
+    const claimAsAnthropic = await app.request('/.well-known/mitnc-site.json', { headers: { 'user-agent': 'ClaudeBot/1.0' } });
+    expect(claimAsAnthropic.status).toBe(200); // .well-known stays readable so the claim/opt-out can be verified
   });
 });
 

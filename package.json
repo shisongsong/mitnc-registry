@@ -37,5 +37,6 @@
       "esbuild",
       "workerd"
     ]
-  }
+  },
+  "license": "LicenseRef-MITNC-1.0"
 }
