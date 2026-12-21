@@ -1,0 +1,213 @@
+/**
+ * Scheduled sync for the Cloudflare Workers deployment (run by GitHub Actions).
+ * Scans targets locally with the Node scanner, posts batches to the Worker's
+ * /internal/* API, uploads a signed snapshot and pre-renders share-card PNGs.
+ *
+ * Env: SITE_URL (default https://lets.openanthropic.com), IMPORT_TOKEN (required),
+ *      SCAN_GITHUB_TOKEN (optional PAT, strongly recommended), MITNC_SIGNING_KEY (optional),
+ *      SEED_FILE (default data/seed.txt), SKIP_CARDS=1 to skip card uploads.
+ */
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { resolveTxt } from 'node:dns/promises';
+import { renderCardPng } from '../src/lib/card';
+import { renderCardSvg } from '../src/lib/card-svg';
+import { GitHub } from '../src/lib/github';
+import { parseInput } from '../src/lib/ids';
+import type { Entry, RepoEntry, RepoScanResult, SiteEntry, SiteScanResult } from '../src/lib/registry';
+import { scanRepo, scanSite, type ScannerDeps } from '../src/lib/scanner';
+import { defaultSafeFetch } from '../src/lib/safe-fetch';
+import { signSnapshot } from '../src/lib/store';
+
+const siteUrl = (process.env.SITE_URL ?? process.env.SITE_ORIGIN ?? 'https://lets.openanthropic.com').replace(/\/+$/, '');
+const token = process.env.IMPORT_TOKEN;
+if (!token) {
+  console.error('IMPORT_TOKEN is required');
+  process.exit(1);
+}
+const auth = { authorization: `Bearer ${token}` };
+
+async function siteFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(`${siteUrl}${path}`, {
+    ...init,
+    headers: { ...auth, ...((init.headers as Record<string, string> | undefined) ?? {}) },
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`${init.method ?? 'GET'} ${path} -> ${res.status} ${text.slice(0, 200)}`);
+  }
+  return res;
+}
+
+async function loadRegistry(): Promise<{ text: string; entries: any[] }> {
+  const res = await siteFetch('/registry.json');
+  const text = await res.text();
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+  return { text, entries: Array.isArray(parsed?.entries) ? parsed.entries : [] };
+}
+
+interface Target {
+  kind: 'repo' | 'site';
+  id: string;
+  hosts?: string[];
+}
+
+/** Rebuild the minimal entry shape needed by the share-card renderer. */
+function cardEntry(raw: any): Entry | null {
+  if (raw?.listing !== 'claimed' || typeof raw.number !== 'number' || typeof raw.id !== 'string') return null;
+  const base = {
+    id: raw.id,
+    number: raw.number,
+    listing: 'claimed' as const,
+    claimed_at: typeof raw.claimed_at === 'string' ? raw.claimed_at : undefined,
+    last_verified_at: typeof raw.last_verified_at === 'string' ? raw.last_verified_at : new Date(0).toISOString(),
+  };
+  if (raw.kind === 'repo') {
+    const parts = raw.id.split('/');
+    return { ...base, kind: 'repo', owner: parts[1] ?? '', name: parts[2] ?? '' } as unknown as RepoEntry;
+  }
+  if (raw.kind === 'site') {
+    const hosts = Array.isArray(raw.hosts) ? raw.hosts.filter((h: any) => h && typeof h.host === 'string') : [];
+    return { ...base, kind: 'site', hosts } as unknown as SiteEntry;
+  }
+  return null;
+}
+
+async function main(): Promise<void> {
+  const seedPath = resolve(process.env.SEED_FILE ?? 'data/seed.txt');
+  const targets = new Map<string, Target>();
+  const addRepo = (id: string) => {
+    if (!targets.has(id)) targets.set(id, { kind: 'repo', id });
+  };
+  const addSite = (id: string, hosts?: string[]) => {
+    const prev = targets.get(id);
+    const merged = Array.from(new Set([id, ...(hosts ?? []), ...(prev?.hosts ?? [])]));
+    targets.set(id, { kind: 'site', id, hosts: merged });
+  };
+
+  const remote = await loadRegistry();
+  for (const entry of remote.entries) {
+    if (entry?.kind === 'repo' && typeof entry.id === 'string') addRepo(entry.id);
+    else if (entry?.kind === 'site' && typeof entry.id === 'string') {
+      const hosts = Array.isArray(entry.hosts)
+        ? entry.hosts.map((h: any) => h?.host).filter((h: any) => typeof h === 'string')
+        : [];
+      addSite(entry.id, hosts);
+    }
+  }
+  if (existsSync(seedPath)) {
+    const lines = (await readFile(seedPath, 'utf8'))
+      .split(/\r?\n/)
+      .map((line) => line.replace(/#.*$/, '').trim())
+      .filter(Boolean);
+    for (const line of lines) {
+      const parsed = parseInput(line);
+      if (parsed.kind === 'repo') addRepo(parsed.id);
+      else if (parsed.kind === 'site') addSite(parsed.id);
+      else console.warn(`seed skipped (${parsed.reason}): ${line}`);
+    }
+  }
+
+  const deps: ScannerDeps = {
+    github: new GitHub({ token: process.env.SCAN_GITHUB_TOKEN || undefined }),
+    fetch: defaultSafeFetch,
+    resolveTxt: (hostname) => resolveTxt(hostname),
+    now: () => new Date(),
+    userAgent: `MITNCRegistryBot/1.0 (+${siteUrl}/bot)`,
+  };
+
+  console.log(`Scanning ${targets.size} target(s) against ${siteUrl}`);
+  let batch: Array<RepoScanResult | SiteScanResult> = [];
+  let applied = 0;
+  let failures = 0;
+
+  async function flush(): Promise<void> {
+    if (batch.length === 0) return;
+    const payload = batch;
+    batch = [];
+    const res = await siteFetch('/internal/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ results: payload }),
+    });
+    const data = (await res.json()) as { applied?: number };
+    applied += data.applied ?? payload.length;
+    console.log(`  imported ${payload.length} result(s) (total ${applied})`);
+  }
+
+  for (const target of targets.values()) {
+    if (target.kind === 'repo') {
+      const result = await scanRepo(target.id, deps);
+      if (!result.ok) failures += 1;
+      const state = result.ok
+        ? `${result.facts.license_kind}${result.facts.claim ? `, @${result.facts.claim.login}` : ''}`
+        : `error:${result.reason}`;
+      console.log(`  repo  ${target.id}  ${state}`);
+      batch.push(result);
+    } else {
+      const result = await scanSite(target.id, deps, target.hosts);
+      if (!result.ok) failures += 1;
+      const primary = result.ok ? result.hosts.find((h) => h.host === target.id) : undefined;
+      const state = primary
+        ? primary.unreadable
+          ? 'unreadable'
+          : primary.probed
+            ? 'probed 403'
+            : primary.declared
+              ? 'declared'
+              : 'open'
+        : 'error';
+      console.log(`  site  ${target.id}  ${state}`);
+      batch.push(result);
+    }
+    if (batch.length >= 20) await flush();
+  }
+  await flush();
+
+  if (process.env.SKIP_SNAPSHOT !== '1') {
+    const latest = await loadRegistry();
+    const date = new Date().toISOString().slice(0, 10);
+    const snapshotRes = await siteFetch(`/internal/snapshot?date=${date}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(process.env.MITNC_SIGNING_KEY ? { 'x-mitnc-sig': signSnapshot(latest.text, process.env.MITNC_SIGNING_KEY) } : {}),
+      },
+      body: latest.text,
+    });
+    console.log(`  snapshot ${date}: ${JSON.stringify(await snapshotRes.json())}`);
+
+    if (process.env.SKIP_CARDS !== '1') {
+      let cards = 0;
+      for (const raw of latest.entries) {
+        const entry = cardEntry(raw);
+        if (!entry) continue;
+        const svg = renderCardSvg(entry, siteUrl);
+        if (!svg) continue;
+        const png = renderCardPng(svg);
+        const encoded = String(raw.id).split('/').map(encodeURIComponent).join('/');
+        await siteFetch(`/internal/card/${encoded}.png`, {
+          method: 'PUT',
+          headers: { 'content-type': 'image/png' },
+          body: new Uint8Array(png),
+        });
+        cards += 1;
+      }
+      console.log(`  cards uploaded: ${cards}`);
+    }
+  }
+
+  console.log(`Done. applied=${applied} failures=${failures}`);
+  if (failures > 0 && applied === 0) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

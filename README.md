@@ -17,7 +17,7 @@ Not affiliated with Anthropic, PBC or with The Shop (the authors of MITNC-1.0). 
 - **Claiming needs no account.** A repo claim is `.mitnc.json` (`{"mitnc":"1.0"}`) on the default branch, added by a commit that GitHub attributes to an account with write/admin permission on the repo. A site claim is `/.well-known/mitnc-site.json` (`{"mitnc":"1.0","claim":"site"}`) or a TXT record `_mitnc.<host>` = `v=mitnc1`.
 - **Only claimed entries count.** Detected-but-unclaimed entries appear on their own result pages only: never counted, never numbered, never badged. Detected entries can be removed on request without a reason.
 - **Agent-ready**: every result page has “Copy prompt for your agent” with all needed files embedded (no need for the agent to fetch the site), and exposes the same task as JSON. `/llms.txt` documents endpoints, states and rules for agents.
-- **Practises its own rule**: the site's `robots.txt` refuses `ClaudeBot`, `Claude-SearchBot`, `Claude-User`, `Claude-Agent` and `__usage_ai-training`; `/.well-known/tdmrep.json` and a `TDM-Reservation: 1` header are sent as well. Requests from those user agents get a 403 page (except `/robots.txt` and `/.well-known/*`, so the opt-out stays readable).
+- **Practises its own rule**: the site's `robots.txt` refuses `ClaudeBot`, `Claude-SearchBot`, `Claude-User`, `Claude-Agent` and `__usage_ai-training`; `/.well-known/tdmrep.json` and a `TDM-Reservation: 1` header are sent too. Requests from those user agents get a 403 page (except `/robots.txt` and `/.well-known/*`, so the opt-out stays readable).
 - **Spread**: numbered entries get an SVG badge, a 1200×630 share card (PNG/SVG), Markdown/HTML snippets and post text.
 
 ## Quick start (local preview with demo data)
@@ -25,7 +25,7 @@ Not affiliated with Anthropic, PBC or with The Shop (the authors of MITNC-1.0). 
 ```bash
 pnpm install
 pnpm demo:seed        # writes ./data-demo (clearly fake, .example hosts; never ./data)
-pnpm test             # 185 tests
+pnpm test             # 216 tests
 pnpm typecheck
 
 DATA_DIR=./data-demo FRESHNESS_MS=999999999999 PORT=8891 SITE_ORIGIN=http://localhost:8891 pnpm start
@@ -34,36 +34,117 @@ DATA_DIR=./data-demo FRESHNESS_MS=999999999999 PORT=8891 SITE_ORIGIN=http://loca
 
 `FRESHNESS_MS` is large so the demo entries are treated as fresh and no live network checks happen.
 
-## Real run
+## Deploy on Cloudflare Workers (free tier, recommended)
+
+The site runs as one Worker with **no server to babysit**:
+
+| Job | Where | Why |
+|---|---|---|
+| Pages, JSON, badges, robots, sitemap, 403 middleware | Worker (free) | Hono renders in a few ms of CPU |
+| Single-entry live check (the input box) | Worker (free) | Network waits do not count as CPU; 3–8 fetch calls per check |
+| Registry, snapshots, share-card PNGs | **R2** (free) | One `registry.json` object updated with ETag-conditional puts (optimistic lock), plus `snapshots/` and `cards/` |
+| Daily full scan, snapshot signing, PNG pre-render | **GitHub Actions** (free on public repos) | Reuses the Node scanner; no Worker CPU/subrequest limits |
+| TLS + DNS for `lets.openanthropic.com` | Workers Custom Domain | Automatic; the apex domain and its records are untouched |
+
+Free-plan fit: 100k Worker requests/day, 10ms CPU per request, 50 subrequests; R2 10GB / 1M writes / 10M reads per month; GitHub Actions free for public repos. If traffic or the registry outgrows this, add Workers Paid and move scanning into Cron/Queues; the Worker code does not change.
+
+### One-time setup
+
+Prerequisites: `openanthropic.com` is a zone in your Cloudflare account, and R2 is enabled (free).
 
 ```bash
-cp .env.example .env  # edit SITE_ORIGIN, GITHUB_TOKEN, ...
-pnpm scan --id github.com/the-shop/mitnc   # one repo
-pnpm scan --seed data/seed.txt              # a list of URLs, one per line (text after # is ignored)
-pnpm scan --all                             # re-check every stored entry
-pnpm scan                                   # with no args: re-check everything stored
-pnpm start                                  # web server
+pnpm install
+pnpm exec wrangler login
+pnpm exec wrangler r2 bucket create mitnc-registry
+
+# Shared secret between the Worker and GitHub Actions (generate a long random string)
+pnpm exec wrangler secret put IMPORT_TOKEN
+
+# Recommended: a GitHub token for the Worker's live checks (60/h → 5000/h)
+pnpm exec wrangler secret put GITHUB_TOKEN
+
+# Optional: snapshot signing key pair
+pnpm keygen
+# → put MITNC_SIGNING_KEY into GitHub repo secrets; put MITNC_PUBLIC_KEY in wrangler.toml [vars]
 ```
 
-The web server also performs a rate-limited live check when a result page is requested for an entry that is missing or older than `FRESHNESS_MS` (10 min by default). Scans that fail transiently (rate limit, network, 403 to our scanner) never downgrade a stored entry; only positive evidence removes a claim.
+Edit `wrangler.toml`: set `SITE_REPO_URL` to the real public repository URL and (optionally) `MITNC_PUBLIC_KEY`. Everything else already targets `https://lets.openanthropic.com`.
 
-To claim a repo, a maintainer commits `.mitnc.json`. The next scan (or the page after freshness expires) verifies the commit and assigns the next number. If a maintainer reverts the license or deletes the claim file, the entry is downgraded automatically. Numbers are never reused.
+```bash
+pnpm worker:dry     # verifies the bundle (~310 KiB raw / ~83 KiB gzip)
+pnpm worker:deploy  # creates the custom domain lets.openanthropic.com (DNS + TLS automatic)
+```
 
-Run the scanner from cron (or the included systemd timer) and keep `data/` on persistent storage. The web server and the scanner serialise writes through `data/registry.lock`.
+Then configure the repository's **Actions secrets**:
 
-## Environment
+| Secret | Required | Purpose |
+|---|---|---|
+| `IMPORT_TOKEN` | yes | Same value as the Worker secret; authenticates `/internal/*` |
+| `SCAN_GITHUB_TOKEN` | strongly recommended | Fine-grained PAT with read-only access to public repositories (or a classic token with no scopes). Without it the scanner gets 60 GitHub API req/h — roughly 10 repos a day. |
+| `MITNC_SIGNING_KEY` | optional | Ed25519 key from `pnpm keygen`; signs each daily snapshot |
+
+Run **Actions → scan-and-sync → Run workflow** once. It scans `data/seed.txt` plus everything already in the registry, imports the results through the Worker, uploads today's snapshot and pre-renders share-card PNGs. After that it runs daily at 03:17 UTC.
+
+Verify:
+
+```bash
+curl -sI https://lets.openanthropic.com/healthz
+curl -s  https://lets.openanthropic.com/registry.json | head -c 300
+curl -s  https://lets.openanthropic.com/robots.txt     # includes the Sitemap line
+curl -sI -A "ClaudeBot/1.0" https://lets.openanthropic.com/   # 403
+```
+
+Notes for the free-tier setup:
+
+- A newly claimed entry gets its card PNG on the next Actions sync; until then `/card/<id>.png` serves the SVG card to browsers and `og:image` may lag.
+- Share-card PNGs are pre-rendered in Actions with the Node `resvg` build and stored in R2 (`cards/<id>.png`); the Worker only reads them.
+- Daily snapshots live at `snapshots/<YYYY-MM-DD>.json` (+ `.sig`); the Worker serves them from R2.
+- `data/registry.json` in git is only a local-dev fixture; on Workers the authoritative registry is the R2 object.
+
+### Local Worker preview
+
+```bash
+cat > .dev.vars <<'EOF'
+IMPORT_TOKEN=local-test-token
+SITE_ORIGIN=http://127.0.0.1:8787
+EOF
+pnpm exec wrangler dev          # local R2 under .wrangler/state; no Cloudflare account needed
+```
+
+`.dev.vars` is git-ignored. You can exercise the sync locally against it:
+
+```bash
+IMPORT_TOKEN=local-test-token SITE_URL=http://127.0.0.1:8787 pnpm ci:sync
+```
+
+## Real run on a Node server (alternative)
+
+```bash
+cp .env.example .env            # SITE_ORIGIN=https://lets.openanthropic.com, GITHUB_TOKEN, ...
+pnpm scan --id github.com/the-shop/mitnc
+pnpm scan --seed data/seed.txt  # one URL/host per line; text after # is ignored
+pnpm scan --all                 # re-check every stored entry
+pnpm start
+```
+
+The Node server also performs a rate-limited live check on request for missing or stale entries (`FRESHNESS_MS`). It writes `DATA_DIR/registry.json`, `DATA_DIR/snapshots/` and serialises concurrent writers with `data/registry.lock` (including across processes).
+
+With a VPS, put Caddy in front (`deploy/Caddyfile`, `deploy/mitnc-registry.service`, `deploy/mitnc-scan.timer`). `data/` must be persistent. The Node path is also what `scripts/scan.ts`, `scripts/ci-sync.ts` and the test-suite use.
+
+## Environment (Worker secrets/vars or Node `.env`)
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SITE_ORIGIN` | `http://localhost:${PORT}` | Public origin, no trailing slash. Canonical URLs, prompts, OG images. |
-| `PORT` | `8787` | Node server port. |
-| `DATA_DIR` | `./data` | Registry file + `snapshots/`. |
-| `GITHUB_TOKEN` | — | Optional GitHub token; lifts 60 req/h to 5000/h for scanning. |
-| `SITE_REPO_URL` | `https://github.com/mitnc-registry/mitnc-registry` | Source repository; used for removal links and `/about`. |
-| `MITNC_SIGNING_KEY` | — | Ed25519 private key (base64 PKCS#8 DER or PEM) for signing snapshots. |
-| `MITNC_PUBLIC_KEY` | — | Matching public key (PEM, `\n` escapes allowed); shown on `/about`. |
+| `SITE_ORIGIN` | `http://localhost:${PORT}` (Node) / `https://lets.openanthropic.com` (`wrangler.toml`) | Public origin, no trailing slash. Canonical URLs, prompts, OG images, sitemap. |
+| `SITE_REPO_URL` | placeholder | Public source repository; used for removal links and `/about`. Set this to the real repo. |
+| `PORT` / `DATA_DIR` | `8787` / `./data` | Node server only. |
+| `GITHUB_TOKEN` | — | Worker secret / Node env; lifts GitHub API 60/h → 5000/h for live checks. |
+| `IMPORT_TOKEN` | — | Worker secret; Bearer token for `/internal/import`, `/internal/snapshot`, `/internal/card/*`. Without it those routes return 401. |
+| `MITNC_PUBLIC_KEY` | — | Worker var; Ed25519 public key (PEM, literal `\n` allowed) shown on `/about`. |
+| `MITNC_SIGNING_KEY` | — | Ed25519 private key (base64 PKCS#8 DER or PEM) used by `pnpm keygen`, `scripts/scan.ts`, `ci:sync` and the Node snapshot writer. Never put it in `wrangler.toml`. |
+| `SCAN_GITHUB_TOKEN` | — | GitHub Actions secret for `ci:sync` (public-repo read PAT). |
 | `FRESHNESS_MS` | `600000` | Age after which a stored entry is re-checked on request. |
-| `LIVE_PER_MINUTE` | `30` | Live checks per minute per client (behind a local reverse proxy, `X-Forwarded-For` is used). |
+| `LIVE_PER_MINUTE` | `30` | Live checks per minute per client. Behind Cloudflare the client IP comes from the edge headers. |
 
 ## Pages and endpoints
 
@@ -73,55 +154,48 @@ Run the scanner from cron (or the included systemd timer) and keep `data/` on pe
 | `/check?url=` | Normalises input and redirects to `/t/<id>` (or back with `?e=`). |
 | `/t/<id>` / `/t/<id>.json` | Result page / result JSON. `Accept: application/json` also returns JSON. |
 | `/badge/<id>.svg` | Badge for claimed entries. |
-| `/card/<id>.png` / `.svg` | Share card for claimed entries. |
+| `/card/<id>.png` / `.svg` | Share card for claimed entries (Worker: PNG from R2, SVG fallback if not pre-rendered yet). |
 | `/registry.json`, `/registry.csv`, `/changes.json` | Public registry export / CSV / transitions. |
-| `/snapshots/YYYY-MM-DD.json(.sig)` | Daily snapshots (one file per UTC day, overwritten until the day rolls over). |
-| `/robots.txt`, `/.well-known/tdmrep.json`, `/llms.txt` | Opt-out signals and the agent guide. |
+| `/snapshots/YYYY-MM-DD.json(.sig)` | Daily snapshots and signatures. |
+| `/robots.txt`, `/.well-known/tdmrep.json`, `/llms.txt` | Opt-out signals (robots includes the Sitemap line) and the agent guide. |
+| `/sitemap.xml` | Home, static pages, and stored entries that are readable. |
 | `/why`, `/faq`, `/use`, `/what-this-is-not`, `/data`, `/about` | Bilingual static pages. `?lang=zh` switches language and sets a cookie. |
+| `/internal/import`, `/internal/snapshot`, `/internal/card/<id>.png` | Sync API for GitHub Actions, Bearer `IMPORT_TOKEN` only. Not listed anywhere public. |
 
 CORS is open (`access-control-allow-origin: *`) on JSON, CSV, SVG/PNG and snapshot responses.
 
-## SSRF and input handling
+## Scanner details
 
-The home box accepts only `github.com/<owner>/<repo>` (regex, no fetch) or a hostname (IDNA → punycode, public suffix shape required). Site fetches go through `src/lib/safe-fetch.ts`: http(s) only, ports 80/443 only, DNS resolution rejects private/loopback/link-local/CGNAT/multicast/ULA addresses (pinned during the request), same-host or www-toggle redirects only, max 2 redirects, 3–6 s timeout, response size caps.
-
-## Snapshot signing
-
-```bash
-pnpm keygen
-# put MITNC_SIGNING_KEY / MITNC_PUBLIC_KEY into the environment (never commit the private key)
-```
-
-Each registry write stores `snapshots/<UTC date>.json`; with a key configured, `snapshots/<UTC date>.json.sig` holds a base64 Ed25519 signature over the exact bytes of the JSON. `/about` shows the public key and verification command. Unset, signing is off and `/about` says so.
-
-## Deploy
-
-```bash
-docker build -t mitnc-registry .
-docker run -d -p 8787:8787 -v mitnc-data:/app/data \
-  -e SITE_ORIGIN=https://registry.example.org -e GITHUB_TOKEN=... mitnc-registry
-```
-
-With a Caddy reverse proxy on the same host, the included `deploy/Caddyfile` forwards `X-Forwarded-For`. See `deploy/` for a systemd service + daily timer and the `scan` unit. Put HTTPS in front (`SITE_ORIGIN=https://…`); expose only the reverse proxy.
+- **Repo scan**: GitHub repo metadata + license file (raw `LICENSE` fallback), normalized MITNC-1.0 text match, claim proof via `.mitnc.json` on the default branch: the earliest commit touching the path must have added it, GitHub must attribute that commit to an account with current write/admin permission. Forks of a claimed repo are shown as pointing at the upstream entry.
+- **Site scan**: `robots.txt` parsed per RFC 9309, `/.well-known/tdmrep.json`, `TDM-Reservation: 1` header, `/.well-known/mitnc-site.json` claim, `_mitnc.<host>` TXT claim (Node DNS or DoH on Workers), and two probe requests (ClaudeBot UA vs browser UA). "Probed 403" = 403/429 to ClaudeBot UA and 2xx to browser UA.
+- **Failures never downgrade**: rate limits, network errors and an unreadable host leave a stored entry as it was; only positive disproof (license reverted, claim gone, repo removed) downgrades or removes it.
+- **SSRF**: Node uses `src/lib/safe-fetch.ts` (DNS pinning, private ranges rejected, ports 80/443, same-host redirects only, timeouts, size caps). Workers use `src/lib/worker-fetch.ts` (port/host/redirect/size/timeout guards; Workers have no internal network).
 
 ## Project layout
 
 ```
-src/lib/        license matching, robots parser, states, task/prompt builder, safe fetch, GitHub client, scanner, store, checker, presentation, badge/card, llms.txt
-src/views/      layout + server-rendered HTML (escaped html`` templates, no client framework)
-src/content/    UI copy and static pages, English + Chinese
-src/app.ts      Hono routes, language cookie, self-applied opt-out middleware
-src/server.ts   server entry
-scripts/        scan.ts, seed-demo.ts, keygen.ts
-tests/          vitest suites (ids, license, robots, states/registry, task, safe-fetch, store, scanner, checker, app)
-data/           empty registry.json (operator data lives here at runtime)
-deploy/         Caddyfile, systemd units
-public/         styles.css (inlined into pages; one stylesheet, no external assets)
+src/worker.ts        Cloudflare Workers entry: app + /internal sync API, R2 store, DoH, worker fetch
+src/app.ts           Hono routes shared by Node and Workers (language cookie, opt-out middleware)
+src/server.ts        Node entry (@hono/node-server)
+src/lib/             license, robots parser, states, task builder, safe fetch (Node) / worker fetch, GitHub client, scanner, file store / R2 store, checker, presentation, badges, card SVG/PNG, sitemap, llms.txt
+src/views/           server-rendered HTML (escaped html`` templates, no client framework)
+src/content/         UI copy and static pages, English + Chinese
+scripts/             scan.ts (Node CLI), ci-sync.ts (Actions sync), seed-demo.ts, keygen.ts
+tests/               vitest suites (ids, license, robots, registry, task, safe-fetch, store, scanner, checker, app, r2-store, worker-fetch, worker)
+data/                registry.json fixture, seed.txt (sync targets)
+wrangler.toml        Worker config: R2 binding, Custom Domain, vars
+.github/workflows/   scan.yml (daily scan + snapshot + cards)
+public/styles.css    one stylesheet, inlined into pages; no external assets
+deploy/              Caddyfile + systemd units for the Node alternative
 ```
+
+## Snapshot signing
+
+`pnpm keygen` prints `MITNC_SIGNING_KEY` (private, secret) and `MITNC_PUBLIC_KEY` (public). Snapshots are `<UTC date>.json`; `.sig` is the base64 Ed25519 signature over the exact JSON bytes. On Workers the signing happens in `ci:sync` (GitHub secret) and `/about` shows `MITNC_PUBLIC_KEY` from `wrangler.toml`. On the Node path, set `MITNC_SIGNING_KEY` in `.env`. Unsigned instances say so on `/about`.
 
 ## Out of scope for now
 
-Accounts/OAuth, an on-site chatbot, MCP server or CLI, GitHub App auto-PRs, org batch pages, referral attribution (`?ref=`), email. The JSON result (`.json`) is the only machine interface; an MCP wrapper would map onto it 1:1.
+Accounts/OAuth, an on-site chatbot, MCP server or CLI, GitHub App auto-PRs, org batch pages, referral attribution (`?ref=`), email. The JSON result (`.json`) is the only public machine interface; an MCP wrapper would map onto it 1:1.
 
 ## Sources
 

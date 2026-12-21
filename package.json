@@ -12,7 +12,12 @@
     "typecheck": "tsc --noEmit",
     "scan": "tsx scripts/scan.ts",
     "demo:seed": "tsx scripts/seed-demo.ts",
-    "keygen": "tsx scripts/keygen.ts"
+    "keygen": "tsx scripts/keygen.ts",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "wrangler deploy",
+    "worker:dry": "wrangler deploy --dry-run --outdir dist",
+    "ci:sync": "tsx scripts/ci-sync.ts",
+    "cf:tail": "wrangler tail"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.20",
@@ -23,6 +28,13 @@
   "devDependencies": {
     "@types/node": "^24.19.5",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "wrangler": "^4.176.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
   }
 }

@@ -1,0 +1,4 @@
+# Targets scanned on every scheduled sync, even when they are not in the registry yet.
+# One GitHub repo URL or website host per line; text after # is ignored.
+# The MITNC-1.0 license repository itself:
+https://github.com/the-shop/mitnc

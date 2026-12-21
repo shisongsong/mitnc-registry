@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { resolveTxt } from 'node:dns/promises';
 import { createApp } from './app';
 import { loadConfig } from './config';
+import { renderCardPng } from './lib/card';
 import { createChecker } from './lib/checker';
 import { GitHub } from './lib/github';
 import { defaultSafeFetch } from './lib/safe-fetch';
@@ -22,7 +23,7 @@ const checker = createChecker({
     userAgent: `MITNCRegistryBot/1.0 (+${config.origin}/bot)`,
   },
 });
-const app = createApp({ config, store, checker });
+const app = createApp({ config, store, checker, renderPng: (svg) => renderCardPng(svg) });
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`MITNC Registry listening on http://localhost:${info.port} (origin ${config.origin}, data ${config.dataDir})`);

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type AppDeps } from '../src/app';
+import { renderCardPng } from '../src/lib/card';
 import type { AppConfig } from '../src/config';
 import { syntheticRepoUnknown, syntheticSiteUnknown, type Checker } from '../src/lib/checker';
 import {
@@ -164,7 +165,7 @@ async function setup(over: Partial<AppConfig> = {}): Promise<{ app: ReturnType<t
   await store.update((draft) => {
     Object.assign(draft, reg);
   });
-  const app = createApp({ config: makeConfig(over), store, checker: stubChecker(store) });
+  const app = createApp({ config: makeConfig(over), store, checker: stubChecker(store), renderPng: (svg) => renderCardPng(svg) });
   return { app, store };
 }
 
@@ -411,6 +412,7 @@ describe('self-applied opt-out', () => {
     expect(robots).toContain('User-agent: ClaudeBot\nUser-agent: Claude-SearchBot\nUser-agent: Claude-User\nUser-agent: Claude-Agent\nDisallow: /');
     expect(robots).toContain('User-agent: __usage_ai-training\nDisallow: /');
     expect(robots).toContain('Content-Signal: search=no, ai-input=no, ai-train=no');
+    expect(robots).toContain('Sitemap: https://registry.test/sitemap.xml');
     const tdm = await app.request('/.well-known/tdmrep.json');
     expect(tdm.headers.get('tdm-reservation')).toBe('1');
     expect(await j(tdm)).toEqual([{ location: '/', 'tdm-reservation': 1 }]);
@@ -468,6 +470,22 @@ describe('machine-readable and share endpoints', () => {
 
     expect((await app.request('/card/github.com/foo/baz.png')).status).toBe(404);
     expect((await app.request('/card/github.com/foo/baz.svg')).status).toBe(404);
+  });
+
+  it('serves a sitemap with static pages and readable stored entries only', async () => {
+    const { app } = await setup();
+    const res = await app.request('/sitemap.xml');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/xml');
+    const xml = await res.text();
+    expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(xml).toContain('<loc>https://registry.test/</loc>');
+    expect(xml).toContain('<loc>https://registry.test/why</loc>');
+    expect(xml).toContain('<loc>https://registry.test/t/github.com/foo/bar</loc>');
+    expect(xml).toContain('<loc>https://registry.test/t/github.com/foo/baz</loc>');
+    expect(xml).toContain('<loc>https://registry.test/t/example.com</loc>');
+    expect(xml).toContain('<lastmod>2026-12-21</lastmod>');
+    expect(xml).not.toContain('</loc><loc>');
   });
 
   it('serves snapshots with a strict file name check and rejects traversal', async () => {

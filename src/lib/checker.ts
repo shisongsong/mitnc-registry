@@ -11,7 +11,7 @@ import {
 } from './registry';
 import { ANTHROPIC_ROBOTS_TOKENS } from './robots';
 import { scanRepo, scanSite, type ScannerDeps } from './scanner';
-import type { RegistryStore } from './store';
+import type { RegistryStoreLike } from './registry-store';
 
 export type CheckOutcome =
   | { type: 'entry'; entry: Entry }
@@ -23,7 +23,7 @@ export interface Checker {
 }
 
 export interface CheckerOptions {
-  store: RegistryStore;
+  store: RegistryStoreLike;
   scanner: ScannerDeps;
   freshnessMs?: number;
   livePerMinute?: number;

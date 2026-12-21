@@ -1,7 +1,8 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { emptyRegistry, type RegistryFile } from './registry';
+import { emptyRegistry, normalizeRegistry, type RegistryFile } from './registry';
+import type { RegistryStoreLike, SnapshotFile } from './registry-store';
 
 export interface RegistryStoreOptions {
   dataDir: string;
@@ -47,18 +48,8 @@ async function atomicWrite(path: string, data: string): Promise<void> {
   await rename(tmp, path);
 }
 
-function normalizeRegistry(raw: any): RegistryFile {
-  return {
-    version: 1,
-    updated_at: typeof raw?.updated_at === 'string' ? raw.updated_at : new Date(0).toISOString(),
-    next_number: Number.isInteger(raw?.next_number) && raw.next_number > 0 ? raw.next_number : 1,
-    entries: Array.isArray(raw?.entries) ? raw.entries : [],
-    suppressed: Array.isArray(raw?.suppressed) ? raw.suppressed : [],
-    changes: Array.isArray(raw?.changes) ? raw.changes : [],
-  };
-}
 
-export class RegistryStore {
+export class RegistryStore implements RegistryStoreLike {
   private cache: { registry: RegistryFile; mtimeMs: number } | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private now: () => Date;
@@ -186,7 +177,7 @@ export class RegistryStore {
     this.cache = { registry: reg, mtimeMs: st.mtimeMs };
   }
 
-  async readSnapshot(file: string): Promise<{ body: string; contentType: string } | null> {
+  async readSnapshot(file: string): Promise<SnapshotFile | null> {
     if (!SNAPSHOT_RE.test(file)) return null;
     try {
       const body = await readFile(join(this.snapshotsDir, file), 'utf8');

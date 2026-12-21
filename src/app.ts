@@ -4,7 +4,7 @@ import type { AppConfig } from './config';
 import { getStaticPage } from './content/pages';
 import { STATIC_PAGES, type PageContext, type StaticPageKey } from './content/types';
 import { renderBadgeSvg } from './lib/badge';
-import { renderCardPng, renderCardSvg } from './lib/card';
+import { renderCardSvg } from './lib/card-svg';
 import type { Checker } from './lib/checker';
 import { parseInput, parseResultId } from './lib/ids';
 import { parseLang, type Lang } from './lib/lang';
@@ -12,8 +12,9 @@ import { buildLlmsTxt } from './lib/llms';
 import { buildRegistryCsv, buildRegistryJson, buildResultModel } from './lib/present';
 import { findEntry, type SiteEntry } from './lib/registry';
 import { operatorRobotsTxt } from './lib/robots';
+import { buildSitemapXml } from './lib/sitemap';
 import { TDMREP_CONTENT } from './lib/mitnc-files';
-import type { RegistryStore } from './lib/store';
+import type { RegistryStoreLike } from './lib/registry-store';
 import { renderBlocked, renderNotFound, renderSuppressed } from './views/error';
 import { renderHome } from './views/home';
 import { renderResult } from './views/result';
@@ -21,8 +22,12 @@ import { renderStaticPage } from './views/static';
 
 export interface AppDeps {
   config: AppConfig;
-  store: RegistryStore;
+  store: RegistryStoreLike;
   checker: Checker;
+  /** Node runtime: render share-card PNGs in-process with resvg. */
+  renderPng?: (svg: string) => Uint8Array | Buffer | Promise<Uint8Array | Buffer>;
+  /** Worker runtime: read pre-rendered PNGs (free-plan Workers cannot run resvg). */
+  pngStore?: { get(id: string): Promise<Uint8Array | null> };
 }
 
 const ANTHROPIC_UA_RE = /ClaudeBot|Claude-SearchBot|Claude-User|Claude-Agent/i;
@@ -38,7 +43,7 @@ function clientKey(c: Context): string | undefined {
   // Trust X-Forwarded-For only when the TCP peer is a local reverse proxy;
   // direct clients cannot pick their own rate-limit bucket.
   const remoteIsLocal = !remote || remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
-  return (remoteIsLocal ? forwarded || remote : remote) || c.req.header('x-real-ip') || undefined;
+  return (remoteIsLocal ? forwarded || remote : remote) || c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || undefined;
 }
 
 function jsonWithCors(c: Context, data: unknown, status: number = 200, cache = 'public, max-age=60'): Response {
@@ -225,11 +230,19 @@ export function createApp(deps: AppDeps): Hono {
     c.header('cache-control', 'public, max-age=300');
     if (ext === 'svg') return c.body(svg, 200, { 'content-type': 'image/svg+xml; charset=utf-8' });
     try {
+      if (deps.pngStore) {
+        const stored = await deps.pngStore.get(entry!.id);
+        if (stored) return c.body(new Uint8Array(stored), 200, { 'content-type': 'image/png' });
+        // Not pre-rendered yet (free-tier Worker): fall back to the SVG card.
+        return c.body(svg, 200, { 'content-type': 'image/svg+xml; charset=utf-8' });
+      }
+      const renderPng = deps.renderPng;
+      if (!renderPng) return c.body(svg, 200, { 'content-type': 'image/svg+xml; charset=utf-8' });
       const probedFlag = entry!.kind === 'site' ? ((entry as SiteEntry).hosts[0]?.probed ? 'p' : 'd') : '';
       const key = `${entry!.id}:${entry!.number}:${entry!.claimed_at ?? ''}:${probedFlag}`;
       let png = cardCache.get(key);
       if (!png) {
-        png = renderCardPng(svg);
+        png = Buffer.from(await renderPng(svg));
         if (cardCache.size > 300) cardCache.clear();
         cardCache.set(key, png);
       }
@@ -267,7 +280,13 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get('/robots.txt', (c) => {
     c.header('cache-control', 'public, max-age=300');
-    return c.text(operatorRobotsTxt(), 200, { 'content-type': 'text/plain; charset=utf-8' });
+    return c.text(operatorRobotsTxt(`${origin}/sitemap.xml`), 200, { 'content-type': 'text/plain; charset=utf-8' });
+  });
+
+  app.get('/sitemap.xml', async (c) => {
+    const reg = await store.load();
+    c.header('cache-control', 'public, max-age=300');
+    return c.body(buildSitemapXml(origin, reg), 200, { 'content-type': 'application/xml; charset=utf-8' });
   });
 
   app.get('/.well-known/tdmrep.json', (c) => {

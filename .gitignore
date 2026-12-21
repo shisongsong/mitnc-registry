@@ -6,3 +6,5 @@ dist
 data-demo
 .DS_Store
 *.log
+.wrangler
+.dev.vars

@@ -336,3 +336,15 @@ export function claimedSites(reg: RegistryFile): SiteEntry[] {
     .filter((e): e is SiteEntry => e.kind === 'site' && e.listing === 'claimed')
     .sort((a, b) => (b.number ?? 0) - (a.number ?? 0));
 }
+
+/** Tolerates older or hand-edited registry files; returns a complete RegistryFile. */
+export function normalizeRegistry(raw: any): RegistryFile {
+  return {
+    version: 1,
+    updated_at: typeof raw?.updated_at === 'string' ? raw.updated_at : new Date(0).toISOString(),
+    next_number: Number.isInteger(raw?.next_number) && raw.next_number > 0 ? raw.next_number : 1,
+    entries: Array.isArray(raw?.entries) ? raw.entries : [],
+    suppressed: Array.isArray(raw?.suppressed) ? raw.suppressed : [],
+    changes: Array.isArray(raw?.changes) ? raw.changes : [],
+  };
+}

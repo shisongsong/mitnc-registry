@@ -1,0 +1,28 @@
+name = "mitnc-registry"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Attach to the subdomain only. Cloudflare creates the DNS record and TLS cert
+# for lets.openanthropic.com automatically; the apex domain is untouched.
+workers_dev = false
+[[routes]]
+pattern = "lets.openanthropic.com"
+custom_domain = true
+
+[vars]
+SITE_ORIGIN = "https://lets.openanthropic.com"
+# Replace with the public repository URL once created (used for removal links and /about).
+SITE_REPO_URL = "https://github.com/mitnc-registry/mitnc-registry"
+FRESHNESS_MS = "600000"
+LIVE_PER_MINUTE = "30"
+# Public Ed25519 key for snapshot signatures (PEM with literal \n escapes); set after `pnpm keygen`.
+# MITNC_PUBLIC_KEY = ""
+
+# Registry JSON, snapshots and pre-rendered share cards.
+[[r2_buckets]]
+binding = "REGISTRY_BUCKET"
+bucket_name = "mitnc-registry"
+
+[observability]
+enabled = true

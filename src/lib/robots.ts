@@ -168,8 +168,8 @@ export function recommendedRobotsSnippet(): string {
   ].join('\n');
 }
 
-export function operatorRobotsTxt(): string {
-  return [
+export function operatorRobotsTxt(sitemapUrl?: string): string {
+  const lines = [
     '# MITNC Registry: no access or crawling by Anthropic products',
     'User-agent: ClaudeBot',
     'User-agent: Claude-SearchBot',
@@ -185,5 +185,7 @@ export function operatorRobotsTxt(): string {
     'Content-Signal: search=no, ai-input=no, ai-train=no',
     'Allow: /',
     '',
-  ].join('\n');
+  ];
+  if (sitemapUrl) lines.push(`Sitemap: ${sitemapUrl}`, '');
+  return lines.join('\n');
 }

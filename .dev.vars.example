@@ -1,0 +1,4 @@
+# Local secrets for `wrangler dev` (copy to .dev.vars; .dev.vars is git-ignored).
+IMPORT_TOKEN=local-test-token
+SITE_ORIGIN=http://127.0.0.1:8787
+# GITHUB_TOKEN=ghp_xxx

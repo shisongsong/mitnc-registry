@@ -1,0 +1,41 @@
+name: scan-and-sync
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-and-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm test
+
+      - name: Scan and sync the registry
+        env:
+          SITE_URL: https://lets.openanthropic.com
+          IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
+          SCAN_GITHUB_TOKEN: ${{ secrets.SCAN_GITHUB_TOKEN }}
+          MITNC_SIGNING_KEY: ${{ secrets.MITNC_SIGNING_KEY }}
+        run: pnpm ci:sync
