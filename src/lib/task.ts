@@ -3,8 +3,9 @@ import { MITNC_LICENSE_TEMPLATE } from './mitnc-text';
 import { CLAIM_FILE_CONTENT, DNS_CLAIM_TOKEN, SITE_CLAIM_CONTENT, TDMREP_CONTENT } from './mitnc-files';
 import { recommendedRobotsSnippet } from './robots';
 import type { RepoState, SiteState } from './states';
+import type { Lang } from './lang';
 
-export type Lang = 'en' | 'zh';
+export type { Lang };
 
 export type TaskKind = 'switch_repo' | 'claim_repo' | 'block_site' | 'claim_site';
 export type TaskFileAction = 'replace' | 'create' | 'edit';
