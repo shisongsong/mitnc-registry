@@ -185,7 +185,8 @@ tests/               vitest suites (ids, license, robots, registry, task, safe-f
 data/                registry.json fixture, seed.txt (sync targets)
 wrangler.toml        Worker config: R2 binding, Custom Domain, vars
 .github/workflows/   scan.yml (daily scan + snapshot + cards)
-public/styles.css    one stylesheet, inlined into pages; no external assets
+public/styles.css    one stylesheet, source of truth; run `pnpm styles:build` to regenerate
+src/views/styles-data.ts (generated; inlined into every page, bundled for Workers)
 deploy/              Caddyfile + systemd units for the Node alternative
 ```
 
