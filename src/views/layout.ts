@@ -1,20 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { ui } from '../content/copy';
 import type { PageContext, StaticPageKey } from '../content/types';
 import { html, raw, type SafeHtml } from '../lib/html';
 import { htmlLang, type Lang } from '../lib/lang';
-
-let cssCache: string | null = null;
-function loadCss(): string {
-  if (cssCache == null) {
-    try {
-      cssCache = readFileSync(new URL('../../public/styles.css', import.meta.url), 'utf8');
-    } catch {
-      cssCache = '';
-    }
-  }
-  return cssCache;
-}
+import { STYLES_CSS } from './styles-data';
 
 const FAVICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%2314110d'/%3E%3Crect x='6' y='6' width='52' height='52' rx='4' fill='%23e8401c'/%3E%3Ctext x='32' y='45' font-family='Helvetica,Arial,sans-serif' font-size='38' font-weight='800' text-anchor='middle' fill='%2314110d'%3EM%3C/text%3E%3C/svg%3E";
@@ -69,7 +57,7 @@ ${input.image ? html`<meta property="og:image" content="${input.image}"><meta na
 <meta name="twitter:title" content="${input.title}">
 <meta name="twitter:description" content="${input.description}">
 ${input.image ? html`<meta name="twitter:image" content="${input.image}">` : ''}
-<style>${raw(loadCss())}</style>
+<style>${raw(STYLES_CSS)}</style>
 </head>
 <body${input.bodyClass ? html` class="${input.bodyClass}"` : ''}>
 <a class="skip" href="#main">${nav.skip}</a>

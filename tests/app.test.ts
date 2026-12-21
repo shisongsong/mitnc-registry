@@ -194,6 +194,10 @@ describe('home', () => {
     expect(text).toContain('example.com');
     expect(text).toContain('Plus 4 detected, unconfirmed entries');
     expect(text).toContain('Not affiliated with Anthropic or The Shop');
+    // The stylesheet must be inlined into the HTML (bundled for Workers, no fs at runtime).
+    expect(text).toContain('.hero-title');
+    expect(text).toContain('.ledger-row');
+    expect(text).not.toContain('<style></style>');
   });
 
   it('renders Chinese when asked and sets the language cookie', async () => {
