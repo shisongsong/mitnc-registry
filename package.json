@@ -1,0 +1,27 @@
+{
+  "name": "mitnc-registry",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Registry and protest site for MITNC-1.0 licensed projects and sites that block Anthropic crawlers.",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "scan": "tsx scripts/scan.ts",
+    "demo:seed": "tsx scripts/seed-demo.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.20",
+    "@resvg/resvg-js": "^2.6.2",
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
