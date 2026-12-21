@@ -13,11 +13,11 @@ custom_domain = true
 [vars]
 SITE_ORIGIN = "https://lets.openanthropic.com"
 # Replace with the public repository URL once created (used for removal links and /about).
-SITE_REPO_URL = "https://github.com/mitnc-registry/mitnc-registry"
+SITE_REPO_URL = "https://github.com/shisongsong/mitnc-registry"
 FRESHNESS_MS = "600000"
 LIVE_PER_MINUTE = "30"
 # Public Ed25519 key for snapshot signatures (PEM with literal \n escapes); set after `pnpm keygen`.
-# MITNC_PUBLIC_KEY = ""
+MITNC_PUBLIC_KEY = "-----BEGIN"
 
 # Registry JSON, snapshots and pre-rendered share cards.
 [[r2_buckets]]
