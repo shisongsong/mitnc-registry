@@ -8,7 +8,7 @@ import type { SafeFetch, SafeFetchOptions, FetchResult } from './safe-fetch';
  * Private-network SSRF is not a concern on Workers (no access to internal
  * networks), so there is no DNS-pinning step here.
  */
-export const WORKER_DEFAULT_UA = 'MITNCRegistryBot/1.0 (+https://lets.openanthropic.com/bot)';
+export const WORKER_DEFAULT_UA = 'MITNCRegistryBot/1.0';
 
 function bareHost(hostname: string): string {
   return hostname.toLowerCase().replace(/^www\./, '');

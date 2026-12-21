@@ -20,7 +20,7 @@ const checker = createChecker({
     fetch: defaultSafeFetch,
     resolveTxt: (hostname) => resolveTxt(hostname),
     now: config.now,
-    userAgent: `MITNCRegistryBot/1.0 (+${config.origin}/bot)`,
+    userAgent: 'MITNCRegistryBot/1.0',
   },
 });
 const app = createApp({ config, store, checker, renderPng: (svg) => renderCardPng(svg) });

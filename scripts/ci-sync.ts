@@ -119,7 +119,7 @@ async function main(): Promise<void> {
     fetch: defaultSafeFetch,
     resolveTxt: (hostname) => resolveTxt(hostname),
     now: () => new Date(),
-    userAgent: `MITNCRegistryBot/1.0 (+${siteUrl}/bot)`,
+    userAgent: 'MITNCRegistryBot/1.0',
   };
 
   console.log(`Scanning ${targets.size} target(s) against ${siteUrl}`);

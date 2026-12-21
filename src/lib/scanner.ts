@@ -208,7 +208,7 @@ export async function scanHost(host: string, deps: ScannerDeps): Promise<HostEvi
     const res = await deps.fetch(`${origin}/${SITE_CLAIM_FILE}`, {
       userAgent: deps.userAgent,
       headers: { accept: 'application/json' },
-      maxBytes: 20_000,
+      maxBytes: 300_000,
     });
     if (res.status === 200) {
       const parsed = parseJson(res.body);
@@ -230,7 +230,7 @@ export async function scanHost(host: string, deps: ScannerDeps): Promise<HostEvi
     const res = await deps.fetch(`${origin}/`, {
       userAgent: CLAUDEBOT_PROBE_UA,
       headers: { accept: 'text/html' },
-      maxBytes: 20_000,
+      maxBytes: 300_000,
       maxRedirects: 0,
       timeoutMs: 5000,
     });
@@ -244,7 +244,7 @@ export async function scanHost(host: string, deps: ScannerDeps): Promise<HostEvi
     const res = await deps.fetch(`${origin}/`, {
       userAgent: BROWSER_PROBE_UA,
       headers: { accept: 'text/html' },
-      maxBytes: 20_000,
+      maxBytes: 300_000,
       maxRedirects: 0,
       timeoutMs: 5000,
     });

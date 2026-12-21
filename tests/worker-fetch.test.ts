@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { createDohResolveTxt, createWorkerFetch, splitDnsTxt } from '../src/lib/worker-fetch';
+import { WORKER_DEFAULT_UA, createDohResolveTxt, createWorkerFetch, splitDnsTxt } from '../src/lib/worker-fetch';
+import { DEFAULT_SCANNER_UA } from '../src/lib/safe-fetch';
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
 function fakeFetch(handler: Handler): typeof fetch {
   return ((input: string | URL | Request, init?: RequestInit) => Promise.resolve(handler(String(input), init))) as unknown as typeof fetch;
 }
+
+describe('scanner user agents', () => {
+  it('never contains words matched by common Anthropic guards', () => {
+    for (const ua of [DEFAULT_SCANNER_UA, WORKER_DEFAULT_UA]) {
+      expect(ua).toBe('MITNCRegistryBot/1.0');
+      expect(ua).not.toMatch(/anthropic|claude/i);
+    }
+  });
+});
 
 describe('createWorkerFetch', () => {
   it('returns status, headers, body and request url', async () => {

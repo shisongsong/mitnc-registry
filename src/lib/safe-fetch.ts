@@ -32,7 +32,8 @@ export type SafeFetch = (url: string, opts?: SafeFetchOptions) => Promise<FetchR
 export const DEFAULT_TIMEOUT_MS = 6000;
 export const DEFAULT_MAX_BYTES = 1_000_000;
 export const DEFAULT_MAX_REDIRECTS = 2;
-export const DEFAULT_SCANNER_UA = 'MITNCRegistryBot/1.0 (+https://mitnc.org/bot)';
+// No origin URL in the UA: some sites' Anthropic guards match /anthropic/i on the UA.
+export const DEFAULT_SCANNER_UA = 'MITNCRegistryBot/1.0';
 
 function ipv4Blocked(address: string): boolean {
   const parts = address.split('.').map((p) => Number(p));

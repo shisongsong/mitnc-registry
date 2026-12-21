@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     fetch: defaultSafeFetch,
     resolveTxt: (hostname: string) => resolveTxt(hostname),
     now,
-    userAgent: `MITNCRegistryBot/1.0 (+${origin}/bot)`,
+    userAgent: 'MITNCRegistryBot/1.0',
   };
 
   const reg = await store.load();

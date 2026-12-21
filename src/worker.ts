@@ -180,7 +180,7 @@ function getRuntime(env: WorkerEnv): Runtime {
       fetch: createWorkerFetch(),
       resolveTxt: createDohResolveTxt(),
       now: config.now,
-      userAgent: `MITNCRegistryBot/1.0 (+${config.origin}/bot)`,
+      userAgent: 'MITNCRegistryBot/1.0',
     },
   });
   const app = createApp({
