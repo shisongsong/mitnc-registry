@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { emptyRegistry, type RegistryFile } from './registry';
 
@@ -84,14 +84,28 @@ export class RegistryStore {
    * Returns the current registry. The returned object is shared and must be
    * treated as read-only; mutate only through update().
    */
-  async load(): Promise<RegistryFile> {
+  private async readFromDisk(): Promise<RegistryFile> {
     try {
       const st = await stat(this.registryPath);
-      if (this.cache && this.cache.mtimeMs === st.mtimeMs) return this.cache.registry;
       const raw = await readFile(this.registryPath, 'utf8');
       const parsed = normalizeRegistry(JSON.parse(raw));
       this.cache = { registry: parsed, mtimeMs: st.mtimeMs };
       return parsed;
+    } catch (err: unknown) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        const empty = emptyRegistry(this.now().toISOString());
+        this.cache = null;
+        return empty;
+      }
+      throw err;
+    }
+  }
+
+  async load(): Promise<RegistryFile> {
+    try {
+      const st = await stat(this.registryPath);
+      if (this.cache && this.cache.mtimeMs === st.mtimeMs) return this.cache.registry;
+      return await this.readFromDisk();
     } catch (err: unknown) {
       if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
         return emptyRegistry(this.now().toISOString());
@@ -100,16 +114,54 @@ export class RegistryStore {
     }
   }
 
-  /** Serialized read-modify-write against the on-disk registry. */
+  /**
+   * Cross-process lock so the web process's live checks and a cron scanner do
+   * not overwrite each other's registry updates.
+   */
+  private async withFileLock<T>(fn: () => Promise<T>): Promise<T> {
+    await mkdir(this.dataDir, { recursive: true });
+    const lockPath = join(this.dataDir, 'registry.lock');
+    const deadline = Date.now() + 15_000;
+    let handle: Awaited<ReturnType<typeof open>> | null = null;
+    while (!handle) {
+      try {
+        handle = await open(lockPath, 'wx');
+      } catch (err: unknown) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err;
+        try {
+          const st = await stat(lockPath);
+          if (Date.now() - st.mtimeMs > 30_000) {
+            await unlink(lockPath).catch(() => undefined);
+            continue;
+          }
+        } catch {
+          // lock disappeared; retry immediately
+        }
+        if (Date.now() > deadline) throw new Error('registry lock timeout');
+        await new Promise((resolve) => setTimeout(resolve, 35 + Math.random() * 60));
+      }
+    }
+    try {
+      await handle.writeFile(`${process.pid} ${new Date().toISOString()}\n`);
+      return await fn();
+    } finally {
+      await handle.close().catch(() => undefined);
+      await unlink(lockPath).catch(() => undefined);
+    }
+  }
+
+  /** Serialized, lock-guarded read-modify-write against the on-disk registry. */
   async update<T>(fn: (reg: RegistryFile) => T | Promise<T>): Promise<T> {
-    const run = this.queue.then(async () => {
-      const current = await this.load();
-      const draft = structuredClone(current);
-      const result = await fn(draft);
-      draft.updated_at = this.now().toISOString();
-      await this.write(draft);
-      return result;
-    });
+    const run = this.queue.then(() =>
+      this.withFileLock(async () => {
+        const current = await this.readFromDisk();
+        const draft = structuredClone(current);
+        const result = await fn(draft);
+        draft.updated_at = this.now().toISOString();
+        await this.write(draft);
+        return result;
+      }),
+    );
     this.queue = run.then(
       () => undefined,
       () => undefined,

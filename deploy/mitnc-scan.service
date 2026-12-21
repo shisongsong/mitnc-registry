@@ -1,0 +1,12 @@
+[Unit]
+Description=MITNC Registry daily scan
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=mitnc
+WorkingDirectory=/opt/mitnc-registry
+EnvironmentFile=/opt/mitnc-registry/.env
+ExecStart=/usr/bin/env pnpm scan
+Nice=10

@@ -35,7 +35,10 @@ function clientKey(c: Context): string | undefined {
   const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
   const remote = env?.incoming?.socket?.remoteAddress;
   const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || remote || c.req.header('x-real-ip') || undefined;
+  // Trust X-Forwarded-For only when the TCP peer is a local reverse proxy;
+  // direct clients cannot pick their own rate-limit bucket.
+  const remoteIsLocal = !remote || remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+  return (remoteIsLocal ? forwarded || remote : remote) || c.req.header('x-real-ip') || undefined;
 }
 
 function jsonWithCors(c: Context, data: unknown, status: number = 200, cache = 'public, max-age=60'): Response {

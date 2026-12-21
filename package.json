@@ -11,16 +11,17 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "scan": "tsx scripts/scan.ts",
-    "demo:seed": "tsx scripts/seed-demo.ts"
+    "demo:seed": "tsx scripts/seed-demo.ts",
+    "keygen": "tsx scripts/keygen.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.20",
     "@resvg/resvg-js": "^2.6.2",
-    "hono": "^4.13.27"
+    "hono": "^4.13.27",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
-    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
   }

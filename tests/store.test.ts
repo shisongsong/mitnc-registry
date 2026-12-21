@@ -63,6 +63,24 @@ describe('RegistryStore', () => {
     expect(reg.entries[0]?.id).toBe('github.com/a/external');
   });
 
+
+  it('serializes concurrent writers across two store instances with a file lock', async () => {
+    const dir = await tempDir();
+    const a = new RegistryStore({ dataDir: dir, now: () => new Date('2026-12-21T10:00:00.000Z') });
+    const b = new RegistryStore({ dataDir: dir, now: () => new Date('2026-12-21T10:00:01.000Z') });
+    await Promise.all([
+      a.update((reg) => {
+        reg.entries.push({ id: 'github.com/a/one', kind: 'repo' } as never);
+      }),
+      b.update((reg) => {
+        reg.entries.push({ id: 'github.com/b/two', kind: 'repo' } as never);
+      }),
+    ]);
+    const reg = await new RegistryStore({ dataDir: dir }).load();
+    expect(reg.entries.map((e) => e.id).sort()).toEqual(['github.com/a/one', 'github.com/b/two']);
+    expect(reg.entries).toHaveLength(2);
+  });
+
   it('signs snapshots with Ed25519 and verifies them', async () => {
     const dir = await tempDir();
     const { privateKeyBase64, publicKeyPem } = generateSigningKeypair();
