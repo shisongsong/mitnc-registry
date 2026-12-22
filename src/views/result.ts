@@ -283,6 +283,13 @@ export function renderResult(input: ResultInput): SafeHtml {
     : null;
 
   const kindLabel = model.kind === 'repo' ? r.kindRepo : r.kindSite;
+  const stamp = !claimed
+    ? null
+    : model.kind === 'site'
+      ? model.state === 'claimed_probed'
+        ? { big: '403', small: 'BLOCKED' }
+        : { big: 'NO', small: 'CLAUDE' }
+      : { big: 'MITNC', small: 'CLAIMED' };
   const body = html`<div class="result">
     <div class="wrap">
       <nav class="crumb" aria-label="Breadcrumb">
@@ -294,11 +301,12 @@ export function renderResult(input: ResultInput): SafeHtml {
       </nav>
       ${input.forkFrom ? html`<p class="banner">${r.forkNote.replace('{id}', e.id)}</p>` : ''}
       <header class="result-head">
+        ${stamp ? html`<div class="result-stamp" aria-hidden="true"><b>${stamp.big}</b><span>${stamp.small}</span></div>` : ''}
         <div class="state-line">
           <span class="chip ${tone}">${r.stateChip[model.state]}</span>
           ${claimed && e.number != null ? html`<span class="no-big">No. ${e.number}</span>` : ''}
         </div>
-        <h1 class="result-title mono">${e.id}</h1>
+        <h1 class="result-title${e.id.length > 28 ? ' result-title-long' : ''}">${e.id}</h1>
         ${e.kind === 'repo' && e.description ? html`<p class="result-desc">${e.description}</p>` : ''}
         <p class="fact">${fact}</p>
       </header>

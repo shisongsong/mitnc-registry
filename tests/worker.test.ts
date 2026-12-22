@@ -230,7 +230,7 @@ describe('worker: internal sync API', () => {
     const fallback = await call('/card/github.com/foo/bar.png');
     expect(fallback.status).toBe(200);
     expect(fallback.headers.get('content-type')).toContain('image/svg+xml');
-    expect(await fallback.text()).toContain('MIT for everyone. Except Anthropic.');
+    expect(await fallback.text()).toContain('MIT FOR EVERYONE. EXCEPT ANTHROPIC.');
 
     const pngBytes = new Uint8Array([...PNG_HEADER, ...new Array(200).fill(7)]);
     const upload = await call('/internal/card/github.com/foo/bar.png', {
@@ -248,7 +248,7 @@ describe('worker: internal sync API', () => {
 
     const svg = await call('/card/example.com.svg');
     expect(svg.status).toBe(200);
-    expect(await svg.text()).toContain('This site blocks Anthropic crawlers.');
+    expect(await svg.text()).toContain('THIS SITE BLOCKS ANTHROPIC CRAWLERS.');
 
     const bad = await call('/internal/card/github.com/foo/bar.png', {
       method: 'PUT',

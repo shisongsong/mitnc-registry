@@ -107,11 +107,25 @@ export function renderHome(input: HomeInput): SafeHtml {
     </a>`;
   });
 
+  const gateCard = html`<aside class="gate-card" aria-hidden="true">
+    <div class="gate-top"><span>Access log</span><span class="gate-led"></span></div>
+    <div class="gate-row"><span>User-agent</span><code>ClaudeBot/1.0</code></div>
+    <div class="gate-verdict"><b>403</b><span>Forbidden</span></div>
+    <div class="gate-row"><span>User-agent</span><code>Mozilla/5.0</code></div>
+    <div class="gate-ok"><b>200</b><span>OK · humans pass</span></div>
+    <div class="gate-foot">MITNC registry · probe result</div>
+  </aside>`;
+
   const body = html`<section class="hero">
   <div class="wrap">
-    <p class="kicker">${h.kicker}</p>
-    <h1 class="hero-title"><span class="hero-a">${h.h1a}</span><span class="hero-b">${h.h1b}</span></h1>
-    <p class="hero-lede">${h.lede}</p>
+    <div class="hero-head">
+      <div class="hero-copy">
+        <p class="kicker">${h.kicker}</p>
+        <h1 class="hero-title"><span class="hero-a">${h.h1a}</span><span class="hero-b">${h.h1b}</span></h1>
+        <p class="hero-lede">${h.lede}</p>
+      </div>
+      ${gateCard}
+    </div>
     ${countsBlock}
     ${formBlock}
   </div>

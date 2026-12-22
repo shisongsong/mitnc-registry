@@ -470,7 +470,7 @@ describe('machine-readable and share endpoints', () => {
 
     const svgCard = await app.request('/card/github.com/foo/bar.svg');
     expect(svgCard.status).toBe(200);
-    expect(await svgCard.text()).toContain('MIT for everyone. Except Anthropic.');
+    expect(await svgCard.text()).toContain('MIT FOR EVERYONE. EXCEPT ANTHROPIC.');
 
     const png = await app.request('/card/github.com/foo/bar.png');
     expect(png.status).toBe(200);

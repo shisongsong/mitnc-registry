@@ -46,10 +46,13 @@ export function renderStaticPage(input: StaticInput): SafeHtml {
         <span class="crumb-sep">/</span>
         <span class="mono">${page.path}</span>
       </nav>
-      <h1 class="article-title">${page.title}</h1>
-      <p class="article-lede">${page.lede}</p>
-      ${page.key === 'why' ? html`<p class="article-meta mono">${c.content.updated}: 2026-12-21</p>` : ''}
-      <div class="prose">${page.blocks.map(renderBlock)}</div>
+      <div class="notice">
+        <p class="notice-tag mono"><span class="notice-mark">MITNC</span><span class="notice-path">${page.path}</span></p>
+        <h1 class="article-title">${page.title}</h1>
+        <p class="article-lede">${page.lede}</p>
+        ${page.key === 'why' ? html`<p class="article-meta mono">${c.content.updated}: 2026-12-21</p>` : ''}
+        <div class="prose">${page.blocks.map(renderBlock)}</div>
+      </div>
     </div>
   </article>`;
 

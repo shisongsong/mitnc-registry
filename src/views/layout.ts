@@ -5,7 +5,7 @@ import { htmlLang, type Lang } from '../lib/lang';
 import { STYLES_CSS } from './styles-data';
 
 const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%2314110d'/%3E%3Crect x='6' y='6' width='52' height='52' rx='4' fill='%23e8401c'/%3E%3Ctext x='32' y='45' font-family='Helvetica,Arial,sans-serif' font-size='38' font-weight='800' text-anchor='middle' fill='%2314110d'%3EM%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0c09'/%3E%3Crect x='4' y='4' width='56' height='56' fill='%23efff00'/%3E%3Ctext x='32' y='50' font-family='Arial Black,Helvetica,Arial,sans-serif' font-size='44' font-weight='900' text-anchor='middle' fill='%230b0c09'%3EM%3C/text%3E%3C/svg%3E";
 
 export interface LayoutInput {
   lang: Lang;
@@ -45,8 +45,8 @@ export function layout(input: LayoutInput, body: SafeHtml): SafeHtml {
 <meta name="description" content="${input.description}">
 <link rel="canonical" href="${canonical}">
 ${input.noindex ? html`<meta name="robots" content="noindex">` : ''}
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f2ece0">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0c09">
 <link rel="icon" href="${raw(FAVICON)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${c.meta.siteName}">

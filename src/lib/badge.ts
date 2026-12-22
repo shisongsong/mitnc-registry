@@ -1,7 +1,11 @@
 import type { Entry } from './registry';
 import { escapeXml } from './html';
 
-const MONO = "ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+const MONO = "'IBM Plex Mono', 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+const INK = '#0b0c09';
+const SIGNAL = '#efff00';
+const PAPER = '#f2f0e3';
+const EDGE = '#3b3d2e';
 
 function segmentWidth(text: string, charW = 6.82, pad = 20): number {
   return Math.ceil(text.length * charW + pad);
@@ -22,13 +26,14 @@ export function renderBadgeSvg(entry: Entry): string | null {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${title}">`,
     `<title>${title}</title>`,
-    `<defs><clipPath id="b"><rect width="${width}" height="${height}" rx="6"/></clipPath></defs>`,
+    `<defs><clipPath id="b"><rect width="${width}" height="${height}" rx="3"/></clipPath></defs>`,
     `<g clip-path="url(#b)">`,
-    `<rect width="${width}" height="${height}" fill="#14110d"/>`,
-    `<rect width="${leftW}" height="${height}" fill="#e8401c"/>`,
+    `<rect width="${width}" height="${height}" fill="${INK}"/>`,
+    `<rect width="${leftW}" height="${height}" fill="${SIGNAL}"/>`,
     `</g>`,
-    `<text x="${(leftW / 2).toFixed(1)}" y="18.6" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="700" fill="#14110d" letter-spacing="0.2">${escapeXml(left)}</text>`,
-    `<text x="${(leftW + rightW / 2).toFixed(1)}" y="18.6" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="700" fill="#f2ece0" letter-spacing="0.2">${escapeXml(right)}</text>`,
+    `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="3" fill="none" stroke="${EDGE}" stroke-width="1"/>`,
+    `<text x="${(leftW / 2).toFixed(1)}" y="18.5" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="600" fill="${INK}" letter-spacing="0.2">${escapeXml(left)}</text>`,
+    `<text x="${(leftW + rightW / 2).toFixed(1)}" y="18.5" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="600" fill="${PAPER}" letter-spacing="0.2">${escapeXml(right)}</text>`,
     `</svg>`,
   ].join('');
 }
