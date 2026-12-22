@@ -90,7 +90,7 @@ export function buildPagesEn(): StaticPage[] {
       {
         t: 'p',
         html:
-          'No. It is source-available. The Open Source Definition forbids discrimination against persons or groups (section 5) and against fields of endeavor (section 6), and MITNC-1.0 excludes one named company and reserves training and evaluation rights against it. GitHub shows it as Other; the SPDX custom identifier is <code>LicenseRef-MITNC-1.0</code>.',
+          'No. It is source-available. The Open Source Definition forbids discrimination against persons or groups (section 5) and against fields of endeavor (section 6), and MITNC-1.0 excludes one named company and reserves training and evaluation rights against it. GitHub shows it as Other; the SPDX custom identifier is <code>LicenseRef-MITNC-1.0</code>. See <a href="/mitnc-1-0">What is MITNC-1.0?</a> for the plain-language walkthrough.',
       },
       { t: 'h2', text: 'Can I still use Claude or Claude Code on an MITNC project?' },
       {
@@ -354,6 +354,88 @@ export function buildPagesEn(): StaticPage[] {
   };
 
 
+
+  const mitncLicense: StaticPage = {
+    key: 'mitnc-1-0',
+    path: '/mitnc-1-0',
+    title: 'What is MITNC-1.0? The “MIT + NO CLAUDE” license, explained',
+    lede: 'MITNC-1.0 grants MIT-style rights to use, modify, redistribute and sell a work to everyone — except Anthropic, PBC. Here is what it grants, who it excludes, and what it does not do.',
+    blocks: [
+      { t: 'h2', text: 'The license in one sentence' },
+      {
+        t: 'p',
+        html:
+          'MIT for everyone. Except Anthropic. MITNC-1.0 — “MIT + NO CLAUDE” — was published on 2026-12-19 by The Shop as a direct answer to Anthropic’s 2026-12-18 announcement restricting public LLM pretraining research. The canonical text lives at <a href="https://github.com/the-shop/mitnc" rel="noopener">github.com/the-shop/mitnc</a>.',
+      },
+      { t: 'h2', text: 'What MITNC-1.0 grants' },
+      {
+        t: 'ul',
+        items: [
+          'MIT-style rights for everyone except the excluded party: use, copy, modify, merge, publish, distribute, sublicense and sell the work and derivative works.',
+          'The usual MIT conditions: keep the copyright notice, the permission notice and Section 2 in copies and substantial portions.',
+          'Derivative works — including datasets and weights derived from the work — stay subject to the same exclusion.',
+          'Licensees may use their own chosen tools and services for their own non-Anthropic purposes; using a coding assistant on your own project is not what is excluded.',
+          'For already published versions, the grant cannot be withdrawn from recipients who have those versions.',
+        ],
+      },
+      { t: 'h2', text: 'Who is excluded' },
+      {
+        t: 'p',
+        html:
+          'Anthropic, PBC, its affiliates, personnel acting for it and the automated systems it runs are “Excluded Parties”. They receive no rights to use, evaluate, distill from, crawl or train on the work. Everyone else receives MIT-style rights. The exclusion is aimed at one company, not at AI users or AI tools in general.',
+      },
+      { t: 'h2', text: 'What it is not' },
+      {
+        t: 'ul',
+        items: [
+          '<strong>Not OSI open source.</strong> The Open Source Definition forbids discrimination against persons or groups (section 5) and against fields of endeavor (section 6). MITNC-1.0 is source-available.',
+          '<strong>Not a standard SPDX license.</strong> The custom identifier is <code>LicenseRef-MITNC-1.0</code>; GitHub reports it as “Other”.',
+          '<strong>Not legal advice, and not court-tested.</strong> It has not been litigated. Read the canonical text and take advice before relying on it commercially.',
+          '<strong>Not anti-AI in general.</strong> The registry’s ask is narrow: apply the same pretraining-research restriction to Anthropic’s own internal models that it applies to public users — or drop it for public researchers.',
+        ],
+      },
+      { t: 'h2', text: 'How to adopt it on a repository' },
+      {
+        t: 'p',
+        html:
+          'Replace the repository’s LICENSE with the canonical MITNC-1.0 text, update package metadata and add <code>.mitnc.json</code> on the default branch. Then paste the repository URL into the <a href="/">registry</a> to get it verified, numbered and badged.',
+      },
+      {
+        t: 'code',
+        text: [
+          '# 1. Replace LICENSE with the canonical text:',
+          '#    https://github.com/the-shop/mitnc',
+          '# 2. Add .mitnc.json on the default branch:',
+          '{"mitnc":"1.0"}',
+          '# 3. Point package metadata at the custom identifier:',
+          '#    package.json  "license": "LicenseRef-MITNC-1.0"',
+          '# 4. Claim it: https://lets.openanthropic.com/',
+        ].join('\n'),
+      },
+      { t: 'h2', text: 'Is switching allowed?' },
+      {
+        t: 'p',
+        html:
+          'Only a copyright holder (or someone with permission) can relicense a work. If git history shows other contributors or vendored third-party code, get their agreement first — the registry’s agent prompt stops and asks when it sees that. MITNC-1.0 does not undo rights already granted under an earlier license; it applies to the version you publish under it.',
+      },
+      { t: 'h2', text: 'Why a registry exists' },
+      {
+        t: 'p',
+        html:
+          'A license only becomes visible when people can verify who adopted it. The <a href="/">MITNC Registry</a> lists repositories that follow MITNC-1.0 when their maintainer claims them, and websites that declare and probe-block Anthropic crawlers — see <a href="/why">Why this registry exists</a>, <a href="/data">Data and method</a>, <a href="/block-claudebot">How to block ClaudeBot</a> and the <a href="/faq">FAQ</a>.',
+      },
+      { t: 'h2', text: 'Sources' },
+      {
+        t: 'ul',
+        items: [
+          '<a href="https://github.com/the-shop/mitnc" rel="noopener">MITNC-1.0 license and README (The Shop)</a>',
+          '<a href="https://www.anthropic.com/news/expanding-safeguards-ai-research" rel="noopener">Anthropic: Expanding our safeguards on AI research (2026-12-18)</a>',
+          '<a href="https://opensource.org/osd" rel="noopener">The Open Source Definition (OSI)</a>',
+        ],
+      },
+    ],
+  };
+
   const blockClaudebot: StaticPage = {
     key: 'block-claudebot',
     path: '/block-claudebot',
@@ -482,5 +564,5 @@ export function buildPagesEn(): StaticPage[] {
     ],
   };
 
-  return [why, faq, blockClaudebot, use, notAbout, data, about];
+  return [why, mitncLicense, faq, blockClaudebot, use, notAbout, data, about];
 }

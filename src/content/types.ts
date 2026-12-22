@@ -1,7 +1,8 @@
-export type StaticPageKey = 'why' | 'faq' | 'block-claudebot' | 'use' | 'what-this-is-not' | 'data' | 'about';
+export type StaticPageKey = 'why' | 'mitnc-1-0' | 'faq' | 'block-claudebot' | 'use' | 'what-this-is-not' | 'data' | 'about';
 
 export const STATIC_PAGES: Array<{ key: StaticPageKey; path: string }> = [
   { key: 'why', path: '/why' },
+  { key: 'mitnc-1-0', path: '/mitnc-1-0' },
   { key: 'faq', path: '/faq' },
   { key: 'block-claudebot', path: '/block-claudebot' },
   { key: 'use', path: '/use' },

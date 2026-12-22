@@ -162,7 +162,8 @@ With a VPS, put Caddy in front (`deploy/Caddyfile`, `deploy/mitnc-registry.servi
 | `/sitemap.xml` | Home, static pages, and stored entries that are readable, with `en` / `zh-CN` / `x-default` hreflang alternates. |
 | `/feed.xml` | Atom feed of new claims (metadata only). |
 | `/og.png` | Site-wide 1200×630 social preview image (`pnpm og:build` regenerates it). |
-| `/why`, `/faq`, `/block-claudebot`, `/use`, `/what-this-is-not`, `/data`, `/about` | Bilingual static pages. `?lang=zh` switches language and sets a cookie. |
+| `/71a5f90b28945f3e7f7d7c56dcbcdee6.txt` | IndexNow key file; `ci:sync` pings IndexNow when new claims appear (`SKIP_INDEXNOW=1` disables). |
+| `/why`, `/mitnc-1-0`, `/faq`, `/block-claudebot`, `/use`, `/what-this-is-not`, `/data`, `/about` | Bilingual static pages. `?lang=zh` switches language and sets a cookie. |
 | `/internal/import`, `/internal/snapshot`, `/internal/card/<id>.png` | Sync API for GitHub Actions, Bearer `IMPORT_TOKEN` only. Not listed anywhere public. |
 
 CORS is open (`access-control-allow-origin: *`) on JSON, CSV, SVG/PNG and snapshot responses.

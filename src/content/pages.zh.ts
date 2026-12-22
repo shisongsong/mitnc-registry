@@ -84,7 +84,7 @@ export function buildPagesZh(): StaticPage[] {
       {
         t: 'p',
         html:
-          '不是，它是 source-available。开源定义禁止歧视特定个人或群体（第 5 条）与特定领域（第 6 条），而 MITNC-1.0 点名排除一家公司并保留对其的训练与评测权利。GitHub 会显示为 Other；SPDX 自定义标识符是 <code>LicenseRef-MITNC-1.0</code>。',
+          '不是，它是 source-available。开源定义禁止歧视特定个人或群体（第 5 条）与特定领域（第 6 条），而 MITNC-1.0 点名排除一家公司并保留对其的训练与评测权利。GitHub 会显示为 Other；SPDX 自定义标识符是 <code>LicenseRef-MITNC-1.0</code>。 详见<a href="/mitnc-1-0?lang=zh">MITNC-1.0 是什么</a>。',
       },
       { t: 'h2', text: '还能在 MITNC 项目上用 Claude 或 Claude Code 吗？' },
       {
@@ -347,6 +347,88 @@ export function buildPagesZh(): StaticPage[] {
   };
 
 
+
+  const mitncLicense: StaticPage = {
+    key: 'mitnc-1-0',
+    path: '/mitnc-1-0',
+    title: 'MITNC-1.0 是什么？“MIT + NO CLAUDE” 许可证说明',
+    lede: 'MITNC-1.0 把 MIT 式的使用、修改、再分发与出售权利给了所有人——唯独排除 Anthropic, PBC。这里说明它给了什么、排除了谁，以及它不是什么。',
+    blocks: [
+      { t: 'h2', text: '一句话说清' },
+      {
+        t: 'p',
+        html:
+          'MIT 给所有人，Anthropic 除外。MITNC-1.0（“MIT + NO CLAUDE”）由 The Shop 于 2026-12-19 发布，直接回应 Anthropic 在 2026-12-18 宣布限制公共用户进行 LLM 预训练研究的政策。许可证权威文本见 <a href="https://github.com/the-shop/mitnc" rel="noopener">github.com/the-shop/mitnc</a>。',
+      },
+      { t: 'h2', text: 'MITNC-1.0 给了什么' },
+      {
+        t: 'ul',
+        items: [
+          '除被排除方之外的所有人获得 MIT 式权利：使用、复制、修改、合并、发布、分发、再许可与出售作品及衍生作品。',
+          '保留 MIT 式条件：在副本与实质部分中保留版权声明、许可声明与第 2 节。',
+          '衍生作品——包括由作品派生的数据集与权重——仍受同一排除条款约束。',
+          '被许可方可以使用自己选择的工具与服务，为自己的非 Anthropic 目的行事；在自己项目里用编程助手不在排除范围内。',
+          '对已发布版本已经给出的授权，不能从已获得该版本的接收者手中收回。',
+        ],
+      },
+      { t: 'h2', text: '谁被排除' },
+      {
+        t: 'p',
+        html:
+          'Anthropic, PBC、其关联方、代表其行事的人员以及它运行的自动化系统属于“被排除方”，不获得使用、评测、蒸馏、抓取或训练该作品的权利。其他人获得 MIT 式权利。排除只针对一家公司，不是针对 AI 用户或 AI 工具本身。',
+      },
+      { t: 'h2', text: '它不是什么' },
+      {
+        t: 'ul',
+        items: [
+          '<strong>不是 OSI 开源许可证。</strong> 开源定义禁止歧视特定个人或群体（第 5 条）与特定领域（第 6 条）；MITNC-1.0 是 source-available（源码可用）。',
+          '<strong>不是标准 SPDX 许可证。</strong> 自定义标识符是 <code>LicenseRef-MITNC-1.0</code>，GitHub 显示为 “Other”。',
+          '<strong>不是法律意见，也未经过法庭检验。</strong> 尚无判例；商业依赖前请阅读权威文本并咨询律师。',
+          '<strong>不是泛泛地反 AI。</strong> 名册的诉求很窄：把 Anthropic 对公共用户施加的预训练研究限制同样适用于它自己的内部模型，或者对公共研究者取消这一限制。',
+        ],
+      },
+      { t: 'h2', text: '怎么用到自己的仓库上' },
+      {
+        t: 'p',
+        html:
+          '把仓库的 LICENSE 换成 MITNC-1.0 权威文本，更新包元数据，并在默认分支放一个 <code>.mitnc.json</code>。然后把仓库地址贴进<a href="/?lang=zh">名册</a>，等待核验、编号和徽章。',
+      },
+      {
+        t: 'code',
+        text: [
+          '# 1. 用权威文本替换 LICENSE：',
+          '#    https://github.com/the-shop/mitnc',
+          '# 2. 在默认分支添加 .mitnc.json：',
+          '{"mitnc":"1.0"}',
+          '# 3. 包元数据写自定义标识符：',
+          '#    package.json  "license": "LicenseRef-MITNC-1.0"',
+          '# 4. 认领：https://lets.openanthropic.com/',
+        ].join('\n'),
+      },
+      { t: 'h2', text: '可以随便换许可证吗？' },
+      {
+        t: 'p',
+        html:
+          '只有版权持有人（或得到其许可的人）才能重新许可。如果 git 历史里有其他贡献者或内嵌的第三方代码，先取得他们同意——名册的 agent 提示词遇到这种情况会停下来询问。MITNC-1.0 不会撤销此前许可证已经给出的权利，它只适用于你以它发布的新版本。',
+      },
+      { t: 'h2', text: '为什么需要名册' },
+      {
+        t: 'p',
+        html:
+          '只有能被核验时，许可证才有可见度。<a href="/?lang=zh">MITNC 名册</a>收录由维护者认领的 MITNC-1.0 仓库，以及声明并实测屏蔽 Anthropic 爬虫的网站——详见<a href="/why?lang=zh">为什么存在</a>、<a href="/data?lang=zh">数据与方法</a>、<a href="/block-claudebot?lang=zh">如何屏蔽 ClaudeBot</a>与<a href="/faq?lang=zh">常见问题</a>。',
+      },
+      { t: 'h2', text: '来源' },
+      {
+        t: 'ul',
+        items: [
+          '<a href="https://github.com/the-shop/mitnc" rel="noopener">MITNC-1.0 许可证与 README（The Shop）</a>',
+          '<a href="https://www.anthropic.com/news/expanding-safeguards-ai-research" rel="noopener">Anthropic：Expanding our safeguards on AI research（2026-12-18）</a>',
+          '<a href="https://opensource.org/osd" rel="noopener">开源定义（OSI）</a>',
+        ],
+      },
+    ],
+  };
+
   const blockClaudebot: StaticPage = {
     key: 'block-claudebot',
     path: '/block-claudebot',
@@ -476,5 +558,5 @@ export function buildPagesZh(): StaticPage[] {
     ],
   };
 
-  return [why, faq, blockClaudebot, use, notAbout, data, about];
+  return [why, mitncLicense, faq, blockClaudebot, use, notAbout, data, about];
 }

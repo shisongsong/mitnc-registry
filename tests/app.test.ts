@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type AppDeps } from '../src/app';
 import { renderCardPng } from '../src/lib/card';
+import { INDEXNOW_KEY } from '../src/lib/indexnow';
 import type { AppConfig } from '../src/config';
 import { syntheticRepoUnknown, syntheticSiteUnknown, type Checker } from '../src/lib/checker';
 import {
@@ -575,6 +576,10 @@ describe('SEO and GEO discovery', () => {
     expect(xml).toContain('<title>No. 1 — github.com/foo/bar claimed</title>');
     expect(xml).toContain('https://registry.test/t/github.com/foo/bar');
 
+    const keyFile = await app.request(`/${INDEXNOW_KEY}.txt`);
+    expect(keyFile.status).toBe(200);
+    expect(await keyFile.text()).toBe(INDEXNOW_KEY);
+
     const og = await app.request('/og.png');
     expect(og.status).toBe(200);
     expect(og.headers.get('content-type')).toBe('image/png');
@@ -595,6 +600,7 @@ describe('SEO and GEO discovery', () => {
 describe('static pages, errors and config', () => {
   it.each([
     ['/why', 'Why this registry exists'],
+    ['/mitnc-1-0', 'What is MITNC-1.0?'],
     ['/faq', 'Questions people actually ask'],
     ['/block-claudebot', 'How to block ClaudeBot and other Anthropic crawlers'],
     ['/use', 'For people who use MITNC-licensed work'],

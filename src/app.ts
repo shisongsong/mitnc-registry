@@ -9,6 +9,7 @@ import type { Checker } from './lib/checker';
 import { parseInput, parseResultId } from './lib/ids';
 import { parseLang, type Lang } from './lib/lang';
 import { buildAtomFeed } from './lib/feed';
+import { INDEXNOW_KEY } from './lib/indexnow';
 import { buildLlmsTxt } from './lib/llms';
 import { buildRegistryCsv, buildRegistryJson, buildResultModel } from './lib/present';
 import { findEntry, type SiteEntry } from './lib/registry';
@@ -321,6 +322,11 @@ export function createApp(deps: AppDeps): Hono {
     const reg = await store.load();
     c.header('cache-control', 'public, max-age=60');
     return c.body(buildAtomFeed(origin, reg), 200, { 'content-type': 'application/atom+xml; charset=utf-8' });
+  });
+
+  app.get(`/${INDEXNOW_KEY}.txt`, (c) => {
+    c.header('cache-control', 'public, max-age=3600');
+    return c.text(INDEXNOW_KEY, 200, { 'content-type': 'text/plain; charset=utf-8' });
   });
 
   app.get('/og.png', (c) => {

@@ -14,6 +14,7 @@ import { resolveTxt } from 'node:dns/promises';
 import { renderCardPng } from '../src/lib/card';
 import { renderCardSvg } from '../src/lib/card-svg';
 import { GitHub } from '../src/lib/github';
+import { INDEXNOW_KEY } from '../src/lib/indexnow';
 import { parseInput } from '../src/lib/ids';
 import type { Entry, RepoEntry, RepoScanResult, SiteEntry, SiteScanResult } from '../src/lib/registry';
 import { scanRepo, scanSite, type ScannerDeps } from '../src/lib/scanner';
@@ -80,6 +81,7 @@ function cardEntry(raw: any): Entry | null {
 }
 
 async function main(): Promise<void> {
+  const syncStartedAt = new Date().toISOString();
   const seedPath = resolve(process.env.SEED_FILE ?? 'data/seed.txt');
   const targets = new Map<string, Target>();
   const addRepo = (id: string) => {
@@ -170,8 +172,8 @@ async function main(): Promise<void> {
   }
   await flush();
 
+  const latest = await loadRegistry();
   if (process.env.SKIP_SNAPSHOT !== '1') {
-    const latest = await loadRegistry();
     const date = new Date().toISOString().slice(0, 10);
     const snapshotRes = await siteFetch(`/internal/snapshot?date=${date}`, {
       method: 'POST',
@@ -200,6 +202,32 @@ async function main(): Promise<void> {
         cards += 1;
       }
       console.log(`  cards uploaded: ${cards}`);
+    }
+  }
+
+  if (process.env.SKIP_INDEXNOW !== '1') {
+    try {
+      const parsed = JSON.parse(latest.text) as {
+        changes?: Array<{ at: string; id: string; type: string; number?: number }>;
+      };
+      const fresh = (parsed.changes ?? []).filter((ch) => ch.type === 'claimed' && ch.number != null && ch.at >= syncStartedAt);
+      if (fresh.length > 0) {
+        const urlList = Array.from(new Set([`${siteUrl}/`, `${siteUrl}/feed.xml`, ...fresh.map((ch) => `${siteUrl}/t/${ch.id}`)]));
+        const res = await fetch('https://api.indexnow.org/indexnow', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+          body: JSON.stringify({
+            host: new URL(siteUrl).host,
+            key: INDEXNOW_KEY,
+            keyLocation: `${siteUrl}/${INDEXNOW_KEY}.txt`,
+            urlList,
+          }),
+          signal: AbortSignal.timeout(15000),
+        });
+        console.log(`  indexnow ${res.status} (${urlList.length} url(s))`);
+      }
+    } catch (err) {
+      console.warn(`  indexnow skipped: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

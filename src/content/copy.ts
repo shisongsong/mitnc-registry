@@ -12,6 +12,7 @@ export interface UiCopy {
   nav: { why: string; faq: string; langSwitch: string; switchLabel: string; skip: string; homeLabel: string };
   footer: {
     why: string;
+    license: string;
     faq: string;
     block: string;
     use: string;
@@ -141,6 +142,7 @@ const en: UiCopy = {
   nav: { why: 'Why', faq: 'FAQ', langSwitch: '中文', switchLabel: 'Read in Chinese', skip: 'Skip to content', homeLabel: 'MITNC Registry — home' },
   footer: {
     why: 'Why',
+    license: 'MITNC-1.0',
     faq: 'FAQ',
     block: 'Block ClaudeBot',
     use: 'For license users',
@@ -342,6 +344,7 @@ const zh: UiCopy = {
   nav: { why: '为什么', faq: '常见问题', langSwitch: 'English', switchLabel: 'Read in English', skip: '跳到正文', homeLabel: 'MITNC 名册 — 首页' },
   footer: {
     why: '为什么',
+    license: 'MITNC-1.0 许可证',
     faq: '常见问题',
     block: '屏蔽 ClaudeBot',
     use: '许可证使用者',

@@ -14,9 +14,10 @@
 - 结构化数据（JSON-LD）：全站 `WebSite`；首页 `WebPage` + `Dataset` + `ItemList`（已认领名册）；`/faq` 为 `FAQPage`；结果页仓库为 `SoftwareSourceCode`、站点为 `WebPage`；各页带 `BreadcrumbList`。
 - 全站 OG 图：`/og.png`（1200×630，黑黄 Checkpoint 403 风格），结果页有认领/检测条目时用各自的分享卡 `?v=2`。
 - 订阅与发现：`/feed.xml`（新认领 Atom feed），`<link rel="alternate" type="application/atom+xml">` 自动发现。
-- 新落地页：`/block-claudebot`（中英）——面向 "how to block ClaudeBot / ClaudeBot user agent / 屏蔽 ClaudeBot" 等搜索意图，含 robots.txt、Cloudflare WAF、nginx、Caddy、TDM、认领流程。
+- 新落地页：`/block-claudebot`（中英，robots.txt / Cloudflare WAF / nginx / Caddy / TDM / 认领流程）与 `/mitnc-1-0`（MITNC-1.0 许可证说明：授权范围、排除对象、不是 OSI 开源、如何采用与来源）。
 - `/llms.txt`：新增 **Canonical answers**（6 组可直接引用的问答，带动态计数与日期）与 **Citing this registry** 引用规范，并列出 `/feed.xml`、`/og.png`。
 - `/data` 端点表同步补齐新端点。
+- IndexNow：`/71a5f90b28945f3e7f7d7c56dcbcdee6.txt` 作为 key 文件；`ci:sync` 发现新认领时自动 POST 到 `api.indexnow.org`（Bing / Yandex / Naver 即时收录，无需账号）。
 
 ## 2. SEO / GEO 写作规范（以后所有页面/文案照此写）
 
@@ -136,7 +137,7 @@ Mastodon / Bluesky：同第 1、2 条改为两段，附 `/og.png` 与 `/feed.xml
 ## 6. 需要你账号的手动步骤
 
 1. **Google Search Console**：添加 `lets.openanthropic.com`（推荐 Domain 属性，在 Cloudflare DNS 加 TXT 验证），提交 `https://lets.openanthropic.com/sitemap.xml`。
-2. **Bing Webmaster Tools**：从 GSC 导入，提交 sitemap；可选开启 IndexNow（我可以在 `ci:sync` 里自动 ping，见下）。
+2. **Bing Webmaster Tools**：从 GSC 导入，提交 sitemap（IndexNow 已在 `ci:sync` 中自动 ping，无需操作）。
 3. **Rich Results Test**：验证 `/`、`/faq`、`/t/<repo>` 的 JSON-LD 无报错。
 4. **X Card Validator**：确认 `og:image` 为 `/og.png` 或条目分享卡（`?v=2`）。
 5. 社区账号：HN、Reddit、V2EX、知乎、即刻等按第 4 节发布。
@@ -150,7 +151,6 @@ Mastodon / Bluesky：同第 1、2 条改为两段，附 `/og.png` 与 `/feed.xml
 
 ## 8. 下一步可自动化的增长动作
 
-- `ci:sync` 末步加 **IndexNow** ping（Bing/Yandex/Naver 即时收录新认领与静态页）。
 - 用 `/feed.xml` 接一个 **RSS → X/Mastodon/Bluesky 自动播报**（GitHub Action 或定时 Worker），每条新认领先发一条带分享卡的记录。
 - 每周自动生成一份 `stats.md` / `/data` 摘要（新增认领、403 实测数、来源引用），方便发周报和 pitch。
 - 按搜索词继续补落地页：`/mitnc-1-0`（许可证全文解释 + 常见误读）、`/cloudflare-block-claudebot`（Cloudflare 专项）、`/robots-txt-claudebot`（配置生成器）。
