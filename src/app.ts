@@ -8,9 +8,11 @@ import { renderCardSvg } from './lib/card-svg';
 import type { Checker } from './lib/checker';
 import { parseInput, parseResultId } from './lib/ids';
 import { parseLang, type Lang } from './lib/lang';
+import { buildAtomFeed } from './lib/feed';
 import { buildLlmsTxt } from './lib/llms';
 import { buildRegistryCsv, buildRegistryJson, buildResultModel } from './lib/present';
 import { findEntry, type SiteEntry } from './lib/registry';
+import { OG_PNG_BASE64 } from './lib/og-data';
 import { operatorRobotsTxt } from './lib/robots';
 import { buildSitemapXml } from './lib/sitemap';
 import { SITE_CLAIM_CONTENT, TDMREP_CONTENT } from './lib/mitnc-files';
@@ -44,6 +46,13 @@ function clientKey(c: Context): string | undefined {
   // direct clients cannot pick their own rate-limit bucket.
   const remoteIsLocal = !remote || remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
   return (remoteIsLocal ? forwarded || remote : remote) || c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || undefined;
+}
+
+function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 
 function jsonWithCors(c: Context, data: unknown, status: number = 200, cache = 'public, max-age=60'): Response {
@@ -306,6 +315,18 @@ export function createApp(deps: AppDeps): Hono {
     const reg = await store.load();
     c.header('cache-control', 'public, max-age=60');
     return c.text(buildLlmsTxt(origin, reg), 200, { 'content-type': 'text/plain; charset=utf-8' });
+  });
+
+  app.get('/feed.xml', async (c) => {
+    const reg = await store.load();
+    c.header('cache-control', 'public, max-age=60');
+    return c.body(buildAtomFeed(origin, reg), 200, { 'content-type': 'application/atom+xml; charset=utf-8' });
+  });
+
+  app.get('/og.png', (c) => {
+    c.header('access-control-allow-origin', '*');
+    c.header('cache-control', 'public, max-age=86400');
+    return c.body(base64ToBytes(OG_PNG_BASE64), 200, { 'content-type': 'image/png' });
   });
 
   for (const page of STATIC_PAGES) {

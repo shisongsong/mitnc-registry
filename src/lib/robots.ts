@@ -182,7 +182,7 @@ export function operatorRobotsTxt(sitemapUrl?: string): string {
     'Disallow: /',
     '',
     'User-agent: *',
-    'Content-Signal: search=no, ai-input=no, ai-train=no',
+    'Content-Signal: search=yes, ai-input=yes, ai-train=no',
     'Allow: /',
     '',
   ];

@@ -3,6 +3,7 @@ import type { PageContext } from '../content/types';
 import { html, type SafeHtml } from '../lib/html';
 import type { Lang } from '../lib/lang';
 import { claimedRepos, claimedSites, computeCounts, type RegistryFile } from '../lib/registry';
+import { homeJsonLd } from '../lib/seo';
 import { deriveSiteState } from '../lib/states';
 import { layout } from './layout';
 import { fmtDate } from './ui';
@@ -191,6 +192,7 @@ export function renderHome(input: HomeInput): SafeHtml {
       search: input.search,
       ctx: input.ctx,
       bodyClass: 'page-home',
+      jsonLd: homeJsonLd(input.origin, input.reg, input.lang),
     },
     body,
   );

@@ -2,6 +2,7 @@ import { ui } from '../content/copy';
 import type { Block, PageContext, StaticPage } from '../content/types';
 import { html, raw, type SafeHtml } from '../lib/html';
 import type { Lang } from '../lib/lang';
+import { staticPageJsonLd } from '../lib/seo';
 import { layout } from './layout';
 import { switchLangHref } from './layout';
 
@@ -66,6 +67,7 @@ export function renderStaticPage(input: StaticInput): SafeHtml {
       search: input.search,
       ctx: input.ctx,
       bodyClass: 'page-article',
+      jsonLd: staticPageJsonLd(input.origin, page, input.path, lang),
     },
     body,
   );

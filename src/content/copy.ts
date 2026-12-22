@@ -13,6 +13,7 @@ export interface UiCopy {
   footer: {
     why: string;
     faq: string;
+    block: string;
     use: string;
     data: string;
     notAbout: string;
@@ -141,6 +142,7 @@ const en: UiCopy = {
   footer: {
     why: 'Why',
     faq: 'FAQ',
+    block: 'Block ClaudeBot',
     use: 'For license users',
     data: 'Data & method',
     notAbout: 'What this is not',
@@ -341,6 +343,7 @@ const zh: UiCopy = {
   footer: {
     why: '为什么',
     faq: '常见问题',
+    block: '屏蔽 ClaudeBot',
     use: '许可证使用者',
     data: '数据与方法',
     notAbout: '这不是什么',

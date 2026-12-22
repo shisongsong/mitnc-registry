@@ -2,6 +2,7 @@ import { ui } from '../content/copy';
 import type { PageContext, StaticPageKey } from '../content/types';
 import { html, raw, type SafeHtml } from '../lib/html';
 import { htmlLang, type Lang } from '../lib/lang';
+import { jsonLdGraph, pageUrl } from '../lib/seo';
 import { STYLES_CSS } from './styles-data';
 
 const FAVICON =
@@ -19,6 +20,7 @@ export interface LayoutInput {
   bodyClass?: string;
   ctx: PageContext;
   pageKey?: StaticPageKey;
+  jsonLd?: Array<Record<string, unknown>>;
 }
 
 export function switchLangHref(current: Lang, path: string, search = ''): string {
@@ -30,7 +32,11 @@ export function switchLangHref(current: Lang, path: string, search = ''): string
 export function layout(input: LayoutInput, body: SafeHtml): SafeHtml {
   const c = ui[input.lang];
   const base = input.origin.replace(/\/+$/, '');
-  const canonical = `${base}${input.path}`;
+  const canonical = input.noindex ? `${base}${input.path}` : pageUrl(base, input.path, input.lang);
+  const enUrl = pageUrl(base, input.path, 'en');
+  const zhUrl = pageUrl(base, input.path, 'zh');
+  const image = input.image ?? `${base}/og.png`;
+  const imageAlt = input.image ? input.title : 'MITNC Registry — MIT for everyone. Except Anthropic.';
   const switchHref = switchLangHref(input.lang, input.path, input.search ?? '');
   const removeHref = `${input.ctx.siteRepoUrl.replace(/\/+$/, '')}/issues/new?template=remove-listing.yml`;
   const lang = htmlLang(input.lang);
@@ -43,20 +49,33 @@ export function layout(input: LayoutInput, body: SafeHtml): SafeHtml {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${input.title}</title>
 <meta name="description" content="${input.description}">
+<meta name="robots" content="${input.noindex ? 'noindex' : 'index, follow, max-image-preview:large'}">
 <link rel="canonical" href="${canonical}">
-${input.noindex ? html`<meta name="robots" content="noindex">` : ''}
+${input.noindex ? '' : html`<link rel="alternate" hreflang="en" href="${enUrl}">
+<link rel="alternate" hreflang="zh-CN" href="${zhUrl}">
+<link rel="alternate" hreflang="x-default" href="${enUrl}">`}
+<link rel="alternate" type="application/atom+xml" title="MITNC Registry — newest claims" href="${base}/feed.xml">
+<meta name="application-name" content="MITNC Registry">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0c09">
 <link rel="icon" href="${raw(FAVICON)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${c.meta.siteName}">
+<meta property="og:locale" content="${input.lang === 'zh' ? 'zh_CN' : 'en_US'}">
+<meta property="og:locale:alternate" content="${input.lang === 'zh' ? 'en_US' : 'zh_CN'}">
 <meta property="og:title" content="${input.title}">
 <meta property="og:description" content="${input.description}">
 <meta property="og:url" content="${canonical}">
-${input.image ? html`<meta property="og:image" content="${input.image}"><meta name="twitter:card" content="summary_large_image">` : html`<meta name="twitter:card" content="summary">`}
+<meta property="og:image" content="${image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${imageAlt}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${input.title}">
 <meta name="twitter:description" content="${input.description}">
-${input.image ? html`<meta name="twitter:image" content="${input.image}">` : ''}
+<meta name="twitter:image" content="${image}">
+<meta name="twitter:image:alt" content="${imageAlt}">
+${input.noindex ? '' : html`<script type="application/ld+json">${raw(jsonLdGraph(base, input.jsonLd ?? []))}</script>`}
 <style>${raw(STYLES_CSS)}</style>
 </head>
 <body${input.bodyClass ? html` class="${input.bodyClass}"` : ''}>
@@ -87,6 +106,7 @@ ${body}
       <nav class="foot-links" aria-label="Footer">
         <a href="/why${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.why}</a>
         <a href="/faq${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.faq}</a>
+        <a href="/block-claudebot${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.block}</a>
         <a href="/use${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.use}</a>
         <a href="/data${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.data}</a>
         <a href="/what-this-is-not${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.notAbout}</a>

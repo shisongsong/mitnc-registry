@@ -289,7 +289,8 @@ describe('result pages', () => {
     expect(text).toContain('https://github.com/foo/baz/new/main?filename=.mitnc.json');
     expect(text).toContain('data-copy-target="#prompt-text"');
     expect(text).toContain('Copy prompt for your agent');
-    expect(text).not.toContain('og:image');
+    expect(text).toContain('property="og:image" content="https://registry.test/og.png"');
+    expect(text).not.toContain('/card/github.com/foo/baz.png');
 
     const json = await j(app.request('/t/github.com/foo/baz.json'));
     expect(json.state).toBe('mitnc_detected');
@@ -415,7 +416,7 @@ describe('self-applied opt-out', () => {
     const robots = await (await app.request('/robots.txt')).text();
     expect(robots).toContain('User-agent: ClaudeBot\nUser-agent: Claude-SearchBot\nUser-agent: Claude-User\nUser-agent: Claude-Agent\nDisallow: /');
     expect(robots).toContain('User-agent: __usage_ai-training\nDisallow: /');
-    expect(robots).toContain('Content-Signal: search=no, ai-input=no, ai-train=no');
+    expect(robots).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=no');
     expect(robots).toContain('Sitemap: https://registry.test/sitemap.xml');
     const tdm = await app.request('/.well-known/tdmrep.json');
     expect(tdm.headers.get('tdm-reservation')).toBe('1');
@@ -489,8 +490,11 @@ describe('machine-readable and share endpoints', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/xml');
     const xml = await res.text();
-    expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">');
     expect(xml).toContain('<loc>https://registry.test/</loc>');
+    expect(xml).toContain('<loc>https://registry.test/?lang=zh</loc>');
+    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="zh-CN" href="https://registry.test/why?lang=zh"/>');
+    expect(xml).toContain('<xhtml:link rel="alternate" hreflang="x-default" href="https://registry.test/t/example.com"/>');
     expect(xml).toContain('<loc>https://registry.test/why</loc>');
     expect(xml).toContain('<loc>https://registry.test/t/github.com/foo/bar</loc>');
     expect(xml).toContain('<loc>https://registry.test/t/github.com/foo/baz</loc>');
@@ -523,10 +527,76 @@ describe('machine-readable and share endpoints', () => {
   });
 });
 
+describe('SEO and GEO discovery', () => {
+  it('emits canonical, hreflang alternates, feed link, default OG image and JSON-LD on the home page', async () => {
+    const { app } = await setup();
+    const en = await (await app.request('/')).text();
+    expect(en).toContain('<link rel="canonical" href="https://registry.test/">');
+    expect(en).toContain('<link rel="alternate" hreflang="en" href="https://registry.test/">');
+    expect(en).toContain('<link rel="alternate" hreflang="zh-CN" href="https://registry.test/?lang=zh">');
+    expect(en).toContain('<link rel="alternate" type="application/atom+xml"');
+    expect(en).toContain('<meta property="og:image" content="https://registry.test/og.png">');
+    expect(en).toContain('<meta name="robots" content="index, follow, max-image-preview:large">');
+    const jsonLd = JSON.parse(en.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    const types = jsonLd['@graph'].map((n: { '@type': string }) => n['@type']);
+    expect(types).toEqual(expect.arrayContaining(['WebSite', 'WebPage', 'ItemList', 'Dataset']));
+    const items = jsonLd['@graph'].find((n: { '@type': string }) => n['@type'] === 'ItemList');
+    expect(items.itemListElement.length).toBeGreaterThan(0);
+
+    const zh = await (await app.request('/?lang=zh')).text();
+    expect(zh).toContain('<link rel="canonical" href="https://registry.test/?lang=zh">');
+    expect(zh).toContain('<html lang="zh-CN">');
+  });
+
+  it('marks FAQ pages up as FAQPage and result pages as SoftwareSourceCode / WebPage', async () => {
+    const { app } = await setup();
+    const faq = await (await app.request('/faq')).text();
+    const faqLd = JSON.parse(faq.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
+    const faqPage = faqLd['@graph'].find((n: { '@type': string }) => n['@type'] === 'FAQPage');
+    expect(faqPage.mainEntity.length).toBeGreaterThan(3);
+    expect(faqPage.mainEntity[0].acceptedAnswer.text).toContain('source-available');
+
+    const repo = await (await app.request('/t/github.com/foo/bar')).text();
+    expect(repo).toContain('"@type":"SoftwareSourceCode"');
+    expect(repo).toContain('"codeRepository":"https://github.com/foo/bar"');
+    expect(repo).toContain('"@type":"BreadcrumbList"');
+    const site = await (await app.request('/t/example.com')).text();
+    expect(site).toContain('"@type":"WebPage"');
+    expect(site).toContain('"about":{"@type":"WebSite","name":"example.com"');
+  });
+
+  it('serves the Atom feed of new claims and the site-wide OG image', async () => {
+    const { app } = await setup();
+    const feed = await app.request('/feed.xml');
+    expect(feed.status).toBe(200);
+    expect(feed.headers.get('content-type')).toContain('application/atom+xml');
+    const xml = await feed.text();
+    expect(xml).toContain('<feed xmlns="http://www.w3.org/2005/Atom">');
+    expect(xml).toContain('<title>No. 1 — github.com/foo/bar claimed</title>');
+    expect(xml).toContain('https://registry.test/t/github.com/foo/bar');
+
+    const og = await app.request('/og.png');
+    expect(og.status).toBe(200);
+    expect(og.headers.get('content-type')).toBe('image/png');
+    const bytes = new Uint8Array(await og.arrayBuffer());
+    expect(Array.from(bytes.slice(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  });
+
+  it('llms.txt carries canonical answers and citation guidance', async () => {
+    const { app } = await setup();
+    const text = await (await app.request('/llms.txt')).text();
+    expect(text).toContain('## Canonical answers');
+    expect(text).toContain('Q: What is MITNC-1.0?');
+    expect(text).toContain('## Citing this registry');
+    expect(text).toContain('https://registry.test/feed.xml');
+  });
+});
+
 describe('static pages, errors and config', () => {
   it.each([
     ['/why', 'Why this registry exists'],
     ['/faq', 'Questions people actually ask'],
+    ['/block-claudebot', 'How to block ClaudeBot and other Anthropic crawlers'],
     ['/use', 'For people who use MITNC-licensed work'],
     ['/what-this-is-not', 'What this is not'],
     ['/data', 'Data and method'],

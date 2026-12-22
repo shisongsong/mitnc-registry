@@ -16,6 +16,7 @@ Not affiliated with Anthropic, PBC or with The Shop (the authors of MITNC-1.0). 
 - **Site states**: `open`, `declared_detected`, `claimed_declared`, `claimed_probed`, `partial`, `unknown`.
 - **Claiming needs no account.** A repo claim is `.mitnc.json` (`{"mitnc":"1.0"}`) on the default branch, added by a commit that GitHub attributes to an account with write/admin permission on the repo. A site claim is `/.well-known/mitnc-site.json` (`{"mitnc":"1.0","claim":"site"}`) or a TXT record `_mitnc.<host>` = `v=mitnc1`.
 - **Only claimed entries count.** Detected-but-unclaimed entries appear on their own result pages only: never counted, never numbered, never badged. Detected entries can be removed on request without a reason.
+- **Discoverable**: localized canonicals and hreflang, JSON-LD (`WebSite`, `Dataset`, `ItemList`, `FAQPage`, `SoftwareSourceCode`), 1200×630 OG image, Atom feed of new claims, and citation-ready canonical answers in `/llms.txt`. Search engines and non-Anthropic AI readers are allowed (`Content-Signal: search=yes, ai-input=yes, ai-train=no`); Anthropic crawlers still get 403.
 - **Agent-ready**: every result page has “Copy prompt for your agent” with all needed files embedded (no need for the agent to fetch the site), and exposes the same task as JSON. `/llms.txt` documents endpoints, states and rules for agents.
 - **Practises its own rule**: the site's `robots.txt` refuses `ClaudeBot`, `Claude-SearchBot`, `Claude-User`, `Claude-Agent` and `__usage_ai-training`; `/.well-known/tdmrep.json` and a `TDM-Reservation: 1` header are sent too. Requests from those user agents get a 403 page (except `/robots.txt` and `/.well-known/*`, so the opt-out stays readable).
 - **Spread**: numbered entries get an SVG badge, a 1200×630 share card (PNG/SVG), Markdown/HTML snippets and post text.
@@ -157,9 +158,11 @@ With a VPS, put Caddy in front (`deploy/Caddyfile`, `deploy/mitnc-registry.servi
 | `/card/<id>.png` / `.svg` | Share card for claimed entries (Worker: PNG from R2, SVG fallback if not pre-rendered yet). |
 | `/registry.json`, `/registry.csv`, `/changes.json` | Public registry export / CSV / transitions. |
 | `/snapshots/YYYY-MM-DD.json(.sig)` | Daily snapshots and signatures. |
-| `/robots.txt`, `/.well-known/tdmrep.json`, `/llms.txt` | Opt-out signals (robots includes the Sitemap line) and the agent guide. |
-| `/sitemap.xml` | Home, static pages, and stored entries that are readable. |
-| `/why`, `/faq`, `/use`, `/what-this-is-not`, `/data`, `/about` | Bilingual static pages. `?lang=zh` switches language and sets a cookie. |
+| `/robots.txt`, `/.well-known/tdmrep.json`, `/llms.txt` | Opt-out signals (robots includes the Sitemap line) and the agent guide with canonical answers. |
+| `/sitemap.xml` | Home, static pages, and stored entries that are readable, with `en` / `zh-CN` / `x-default` hreflang alternates. |
+| `/feed.xml` | Atom feed of new claims (metadata only). |
+| `/og.png` | Site-wide 1200×630 social preview image (`pnpm og:build` regenerates it). |
+| `/why`, `/faq`, `/block-claudebot`, `/use`, `/what-this-is-not`, `/data`, `/about` | Bilingual static pages. `?lang=zh` switches language and sets a cookie. |
 | `/internal/import`, `/internal/snapshot`, `/internal/card/<id>.png` | Sync API for GitHub Actions, Bearer `IMPORT_TOKEN` only. Not listed anywhere public. |
 
 CORS is open (`access-control-allow-origin: *`) on JSON, CSV, SVG/PNG and snapshot responses.

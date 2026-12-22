@@ -7,6 +7,7 @@ import { CANONICAL_NORMALIZED_SHA256, licenseKindLabel } from '../lib/license';
 import { githubBlobUrl, type ResultModel } from '../lib/present';
 import { primaryHost, type RepoEntry, type SiteEntry } from '../lib/registry';
 import { ANTHROPIC_ROBOTS_TOKENS } from '../lib/robots';
+import { repoResultJsonLd, siteResultJsonLd } from '../lib/seo';
 import type { RepoState, SiteState } from '../lib/states';
 import { layout } from './layout';
 import { fmtDate, fmtTime, shortHash } from './ui';
@@ -318,6 +319,10 @@ export function renderResult(input: ResultInput): SafeHtml {
   </div>`;
 
   const pageTitle = `${e.id} — ${r.stateChip[model.state]} · ${c.meta.siteName}`;
+  const jsonLd =
+    model.kind === 'repo'
+      ? repoResultJsonLd(origin, e as RepoEntry, input.path, lang, e.id)
+      : siteResultJsonLd(origin, e as SiteEntry, input.path, lang, e.id);
 
   return layout(
     {
@@ -331,6 +336,7 @@ export function renderResult(input: ResultInput): SafeHtml {
       noindex: model.state === 'unknown',
       ctx,
       bodyClass: 'page-result',
+      jsonLd,
     },
     body,
   );

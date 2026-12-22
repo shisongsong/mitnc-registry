@@ -123,7 +123,7 @@ export function buildPagesZh(): StaticPage[] {
       {
         t: 'p',
         html:
-          'Anthropic 有多个独立代理、各自的 robots.txt token：<code>ClaudeBot</code>（训练爬虫）、<code>Claude-SearchBot</code>（搜索索引）、<code>Claude-User</code>（用户向 Claude 提问时抓取页面）。对其中一个的规则不覆盖其他几个，而且 robots.txt 按主机生效，每个子域都要有自己的文件。名册分别列出找到的每个 token，另列共享训练 token <code>__usage_ai-training</code>、Content-Signal 行以及浏览器代理 <code>Claude-Agent</code>。“已声明”要求 ClaudeBot、Claude-SearchBot 或 Claude-User 至少一个被全站禁止，或存在 TDM 保留声明。生成的配置默认全部屏蔽；只屏蔽 ClaudeBot 也可以，但请以证据为准——那仍声明了训练退出，只是 Claude 的搜索与页面抓取仍会工作。',
+          'Anthropic 有多个独立代理、各自的 robots.txt token：<code>ClaudeBot</code>（训练爬虫）、<code>Claude-SearchBot</code>（搜索索引）、<code>Claude-User</code>（用户向 Claude 提问时抓取页面）。对其中一个的规则不覆盖其他几个，而且 robots.txt 按主机生效，每个子域都要有自己的文件。名册分别列出找到的每个 token，另列共享训练 token <code>__usage_ai-training</code>、Content-Signal 行以及浏览器代理 <code>Claude-Agent</code>。“已声明”要求 ClaudeBot、Claude-SearchBot 或 Claude-User 至少一个被全站禁止，或存在 TDM 保留声明。生成的配置默认全部屏蔽；只屏蔽 ClaudeBot 也可以，但请以证据为准——那仍声明了训练退出，只是 Claude 的搜索与页面抓取仍会工作。现成的 robots.txt、Cloudflare、nginx 与 Caddy 配置见 <a href="/block-claudebot?lang=zh">如何屏蔽 ClaudeBot</a>。',
       },
       { t: 'h2', text: '“实测 403”说明什么，不说明什么？' },
       {
@@ -257,7 +257,9 @@ export function buildPagesZh(): StaticPage[] {
           ['<code>/changes.json</code>', '按时间倒序的收录状态变化：已检测、已认领、降级、移除、下架。'],
           ['<code>/snapshots/YYYY-MM-DD.json</code>', '每天一份快照（当天内覆盖更新，跨天不再变）。启用签名时，同名的 <code>.sig</code> 是 Ed25519 签名。'],
           ['<code>/t/&lt;id&gt;.json</code>', '单个结果页的 JSON，含证据与 agent 任务。'],
-          ['<code>/llms.txt</code>', 'Agent 指南：端点、状态、任务结构和规则。'],
+          ['<code>/llms.txt</code>', 'Agent 指南：端点、状态、任务结构、规则与标准回答。'],
+          ['<code>/feed.xml</code>', '新认领条目的 Atom 订阅（仅元数据）。'],
+          ['<code>/og.png</code>', '全站 1200×630 社交预览图。'],
         ],
       },
       { t: 'h2', text: '仓库怎么检查' },
@@ -344,5 +346,135 @@ export function buildPagesZh(): StaticPage[] {
     ],
   };
 
-  return [why, faq, use, notAbout, data, about];
+
+  const blockClaudebot: StaticPage = {
+    key: 'block-claudebot',
+    path: '/block-claudebot',
+    title: '如何屏蔽 ClaudeBot 及其他 Anthropic 爬虫',
+    lede: '四个 user-agent，三层拦截方式，再加一个证明文件。先挡住爬虫，再让站点进入名册、拿到编号。',
+    blocks: [
+      { t: 'h2', text: '先认识要屏蔽的 user-agent' },
+      {
+        t: 'p',
+        html:
+          'Anthropic 有多个独立代理、各自的 robots.txt token：只屏蔽一个不会覆盖其他几个；robots.txt 又按主机生效，每个子域都要有自己的文件。名册还会单独列出共享训练 token <code>__usage_ai-training</code>、Content-Signal 行，以及浏览器代理 <code>Claude-Agent</code>。',
+      },
+      {
+        t: 'table',
+        head: ['User-agent', '是什么', '在名册里如何计'],
+        rows: [
+          ['<code>ClaudeBot</code>', '训练爬虫，为 Anthropic 模型收集内容。', '计入“已声明”'],
+          ['<code>Claude-SearchBot</code>', '搜索爬虫，为 Claude 的网页搜索建索引。', '计入“已声明”'],
+          ['<code>Claude-User</code>', '有人向 Claude 提问时抓取相关页面。', '计入“已声明”'],
+          ['<code>Claude-Agent</code>', '浏览器代理，代表用户发起实时请求。', '单独列出'],
+          ['<code>__usage_ai-training</code>', 'AIPREF 共享训练退出 token（适用于任何运营方）。', '单独列出'],
+        ],
+      },
+      { t: 'h2', text: '1. robots.txt：每个站点都能做的最低成本一步' },
+      {
+        t: 'p',
+        html: '在每个主机的 robots.txt 末尾加上下面两组规则。原有规则保留即可；其他爬虫的分组互相独立。',
+      },
+      {
+        t: 'code',
+        text: [
+          'User-agent: ClaudeBot',
+          'User-agent: Claude-SearchBot',
+          'User-agent: Claude-User',
+          'User-agent: Claude-Agent',
+          'Disallow: /',
+          '',
+          'User-agent: __usage_ai-training',
+          'Disallow: /',
+        ].join('\n'),
+      },
+      {
+        t: 'p',
+        html:
+          'Anthropic 自称其机器人遵守 robots.txt，但 robots.txt 是广受尊重的请求，不是法律。对 ClaudeBot、Claude-SearchBot 或 Claude-User 的全站禁止会在本站名册里构成“已声明”；它挡不住无视 robots.txt 的客户端。',
+      },
+      { t: 'h2', text: '2. 在边缘直接返回 403' },
+      {
+        t: 'p',
+        html:
+          '403 才把请求真正变成一堵墙，也是名册探测所测量的结果：ClaudeBot user-agent 必须得到 403 或 429，同时普通浏览器 user-agent 得到 2xx。在 Cloudflare 里新建一条 WAF 自定义规则，表达式如下，动作选<strong>阻止（Block）</strong>：',
+      },
+      {
+        t: 'code',
+        text: [
+          '(http.user_agent contains "ClaudeBot" or',
+          ' http.user_agent contains "Claude-SearchBot" or',
+          ' http.user_agent contains "Claude-User" or',
+          ' http.user_agent contains "Claude-Agent" or',
+          ' http.user_agent contains "anthropic-ai")',
+        ].join('\n'),
+      },
+      {
+        t: 'p',
+        html: 'nginx 或 Caddy 则在 server 块里加一行即可：',
+      },
+      {
+        t: 'code',
+        text: [
+          '# nginx',
+          'if ($http_user_agent ~* "(ClaudeBot|Claude-SearchBot|Claude-User|Claude-Agent|anthropic-ai)") { return 403; }',
+          '',
+          '# Caddyfile',
+          '@anthropic header_regexp User-Agent (?i)(ClaudeBot|Claude-SearchBot|Claude-User|Claude-Agent|anthropic-ai)',
+          'respond @anthropic 403',
+        ].join('\n'),
+      },
+      {
+        t: 'p',
+        html:
+          'Anthropic 也在 <a href="https://claude.com/crawling/bots.json" rel="noopener">claude.com/crawling/bots.json</a> 公布爬虫 IP 段。按 IP 拦截能挡住根本不读 robots.txt 的机器人；名册无法从外部核验 IP 拦截，因此不计入“实测 403”。在名册里查你的域名后，结果页会生成适配你技术栈的屏蔽配置和可交给 coding agent 的提示词。',
+      },
+      { t: 'h2', text: '3. 加一份机器可读的 TDM 保留声明（可选，欧盟场景有用）' },
+      {
+        t: 'p',
+        html:
+          '能被识别 TDM 信号的爬虫读取。在 <code>/.well-known/tdmrep.json</code> 返回下面这段 JSON，也可在 HTML 响应头加 <code>TDM-Reservation: 1</code>。在欧盟，这与 2019/790 指令第 4(3) 条相关；其他地区也是一个明确信号。',
+      },
+      {
+        t: 'code',
+        text: '[{"location": "/", "tdm-reservation": 1}]',
+      },
+      { t: 'h2', text: '4. 证明控制权，然后认领进入名册' },
+      {
+        t: 'p',
+        html:
+          '只有声明只会被标为“已检测”，永远不会计数。要认领，请让 <code>https://&lt;host&gt;/.well-known/mitnc-site.json</code> 返回下面的 JSON（或在 <code>_mitnc.&lt;host&gt;</code> 添加值为 <code>v=mitnc1</code> 的 TXT 记录）。每个子域单独核验。',
+      },
+      {
+        t: 'code',
+        text: '{"mitnc":"1.0","claim":"site"}',
+      },
+      {
+        t: 'p',
+        html:
+          '然后把域名贴进<a href="/?lang=zh">首页</a>输入框，或打开 <code>/check?url=&lt;host&gt;</code>。名册会重新读取 robots.txt、TDM 信号和认领文件，分别用 ClaudeBot 和浏览器身份探测首页；证据成立时，站点会变为<strong>已认领 · 实测 403</strong>，获得编号、徽章和分享卡。无需账号，也不收邮箱。',
+      },
+      { t: 'h2', text: '这样做会得到什么，不会得到什么' },
+      {
+        t: 'ul',
+        items: [
+          '这套配置拒绝的是 Anthropic 的爬虫与代理。如果你希望搜索引擎和其他 AI 阅读器继续收录、引用你的站点（对曝光有帮助），请显式允许它们：不要把它们写进拦截列表，并可在 <code>User-agent: *</code> 下使用 <code>Content-Signal: search=yes, ai-input=yes, ai-train=no</code>。',
+          'robots.txt、TDM 保留声明和 403 是技术信号，不是法律意见，也不是经过法院检验的合同。依赖之前请先读<a href="/what-this-is-not?lang=zh">这不是什么</a>与<a href="/faq?lang=zh">常见问题</a>。',
+          '屏蔽 Anthropic 的一个 user-agent 不会屏蔽其他几个；屏蔽主域也不会屏蔽子域。每个主机分别检查。',
+        ],
+      },
+      { t: 'h2', text: '来源' },
+      {
+        t: 'ul',
+        items: [
+          '<a href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" rel="noopener">Anthropic Help Center：Anthropic 是否抓取网页数据、站长如何屏蔽爬虫</a>',
+          '<a href="https://claude.com/crawling/bots.json" rel="noopener">Anthropic 机器人 IP 列表</a>',
+          '<a href="https://www.w3.org/community/reports/tdm/respec-w3c-tdm-protocol/" rel="noopener">W3C Community Group：TDM Reservation Protocol</a>',
+          '<a href="/data?lang=zh">数据与方法</a>',
+        ],
+      },
+    ],
+  };
+
+  return [why, faq, blockClaudebot, use, notAbout, data, about];
 }

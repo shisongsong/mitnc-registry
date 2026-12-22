@@ -129,7 +129,7 @@ export function buildPagesEn(): StaticPage[] {
       {
         t: 'p',
         html:
-          'Anthropic runs separate agents with separate robots.txt tokens: <code>ClaudeBot</code> (training crawler), <code>Claude-SearchBot</code> (search index) and <code>Claude-User</code> (fetches a page when a user asks Claude something). A rule for one does not cover the others, and robots.txt is per host, so each subdomain needs its own file. The registry reports each token it finds, plus the shared training token <code>__usage_ai-training</code>, Content-Signal lines and the browser-driven <code>Claude-Agent</code>. “Declared” requires a full disallow for ClaudeBot, Claude-SearchBot or Claude-User, or a TDM reservation. The generated config blocks all of them by default; if you block only ClaudeBot, say so on the evidence — that still declares a training opt-out, but Claude’s search and page fetches keep working.',
+          'Anthropic runs separate agents with separate robots.txt tokens: <code>ClaudeBot</code> (training crawler), <code>Claude-SearchBot</code> (search index) and <code>Claude-User</code> (fetches a page when a user asks Claude something). A rule for one does not cover the others, and robots.txt is per host, so each subdomain needs its own file. The registry reports each token it finds, plus the shared training token <code>__usage_ai-training</code>, Content-Signal lines and the browser-driven <code>Claude-Agent</code>. “Declared” requires a full disallow for ClaudeBot, Claude-SearchBot or Claude-User, or a TDM reservation. The generated config blocks all of them by default; if you block only ClaudeBot, say so on the evidence — that still declares a training opt-out, but Claude’s search and page fetches keep working. Ready-made robots.txt, Cloudflare, nginx and Caddy configs are in <a href="/block-claudebot">How to block ClaudeBot</a>.',
       },
       { t: 'h2', text: 'What does “probed 403” mean — and what doesn’t it mean?' },
       {
@@ -264,7 +264,9 @@ export function buildPagesEn(): StaticPage[] {
           ['<code>/changes.json</code>', 'Newest-first listing transitions: detected, claimed, downgraded, removed, suppressed.'],
           ['<code>/snapshots/YYYY-MM-DD.json</code>', 'One snapshot per day (updated until the next day rolls over). Add <code>.sig</code> for the Ed25519 signature when signing is enabled.'],
           ['<code>/t/&lt;id&gt;.json</code>', 'One result page as JSON, including evidence and the agent task.'],
-          ['<code>/llms.txt</code>', 'Agent guide: endpoints, states, task shape and rules.'],
+          ['<code>/llms.txt</code>', 'Agent guide: endpoints, states, task shape, rules and canonical answers.'],
+          ['<code>/feed.xml</code>', 'Atom feed of new claims (metadata only).'],
+          ['<code>/og.png</code>', 'Site-wide 1200×630 social preview image.'],
         ],
       },
       { t: 'h2', text: 'How a repository is checked' },
@@ -351,5 +353,134 @@ export function buildPagesEn(): StaticPage[] {
     ],
   };
 
-  return [why, faq, use, notAbout, data, about];
+
+  const blockClaudebot: StaticPage = {
+    key: 'block-claudebot',
+    path: '/block-claudebot',
+    title: 'How to block ClaudeBot and other Anthropic crawlers',
+    lede: 'Four user-agent tokens, three layers to enforce them at, and one file to prove it. Block the crawlers, then put your site on the record and get a number in the registry.',
+    blocks: [
+      { t: 'h2', text: 'Which user agents to block' },
+      {
+        t: 'p',
+        html:
+          'Anthropic runs separate agents with separate robots.txt tokens. A rule for one does not cover the others, and robots.txt is per host, so every subdomain needs its own file. The registry also reports the shared training token <code>__usage_ai-training</code>, Content-Signal lines and the browser-driven <code>Claude-Agent</code>.',
+      },
+      {
+        t: 'table',
+        head: ['User-agent', 'What it is', 'In the registry'],
+        rows: [
+          ['<code>ClaudeBot</code>', 'Training crawler that collects content for Anthropic models.', 'Counts toward “declared”'],
+          ['<code>Claude-SearchBot</code>', 'Search crawler that builds Claude’s web-search index.', 'Counts toward “declared”'],
+          ['<code>Claude-User</code>', 'Fetches a page when a person asks Claude about it.', 'Counts toward “declared”'],
+          ['<code>Claude-Agent</code>', 'Browser-driven agent making live requests for a user.', 'Reported separately'],
+          ['<code>__usage_ai-training</code>', 'Shared AIPREF training opt-out token (any operator).', 'Reported separately'],
+        ],
+      },
+      { t: 'h2', text: '1. robots.txt — the minimum every site can do' },
+      {
+        t: 'p',
+        html: 'Append these groups to the robots.txt at each host. Keep your existing rules; groups for other crawlers are independent.',
+      },
+      {
+        t: 'code',
+        text: [
+          'User-agent: ClaudeBot',
+          'User-agent: Claude-SearchBot',
+          'User-agent: Claude-User',
+          'User-agent: Claude-Agent',
+          'Disallow: /',
+          '',
+          'User-agent: __usage_ai-training',
+          'Disallow: /',
+        ].join('\n'),
+      },
+      {
+        t: 'p',
+        html:
+          'Anthropic says its bots honour robots.txt, but robots.txt is a widely respected request, not a statute. A full disallow for ClaudeBot, Claude-SearchBot or Claude-User declares an opt-out in this registry. It does not stop a client that ignores robots.txt.',
+      },
+      { t: 'h2', text: '2. Enforce it at the edge with HTTP 403' },
+      {
+        t: 'p',
+        html:
+          'A 403 is what turns a request into a wall — and what the registry probe measures: a ClaudeBot user-agent request must get 403 or 429 while a normal browser user-agent gets a 2xx. On Cloudflare, create a WAF custom rule with this expression and set the action to <strong>Block</strong>:',
+      },
+      {
+        t: 'code',
+        text: [
+          '(http.user_agent contains "ClaudeBot" or',
+          ' http.user_agent contains "Claude-SearchBot" or',
+          ' http.user_agent contains "Claude-User" or',
+          ' http.user_agent contains "Claude-Agent" or',
+          ' http.user_agent contains "anthropic-ai")',
+        ].join('\n'),
+      },
+      {
+        t: 'p',
+        html: 'With nginx or Caddy, one line in the server block does the same:',
+      },
+      {
+        t: 'code',
+        text: [
+          '# nginx',
+          'if ($http_user_agent ~* "(ClaudeBot|Claude-SearchBot|Claude-User|Claude-Agent|anthropic-ai)") { return 403; }',
+          '',
+          '# Caddyfile',
+          '@anthropic header_regexp User-Agent (?i)(ClaudeBot|Claude-SearchBot|Claude-User|Claude-Agent|anthropic-ai)',
+          'respond @anthropic 403',
+        ].join('\n'),
+      },
+      {
+        t: 'p',
+        html:
+          'Anthropic also publishes its crawler IP ranges at <a href="https://claude.com/crawling/bots.json" rel="noopener">claude.com/crawling/bots.json</a>. Blocking by IP stops bots that never read robots.txt; the registry cannot verify IP-range blocks from outside and does not count them as probed. The registry’s result page for your host generates a config for your stack and a prompt your coding agent can apply.',
+      },
+      { t: 'h2', text: '3. Add a machine-readable TDM reservation (optional, EU-aware)' },
+      {
+        t: 'p',
+        html:
+          'A TDM reservation can be read by crawlers that understand it. Serve this JSON at <code>/.well-known/tdmrep.json</code>, and optionally add <code>TDM-Reservation: 1</code> to HTML responses. In the EU it relates to Article 4(3) of the DSM Directive (2019/790); elsewhere it is still a clear signal.',
+      },
+      {
+        t: 'code',
+        text: '[{"location": "/", "tdm-reservation": 1}]',
+      },
+      { t: 'h2', text: '4. Prove it, then claim your listing' },
+      {
+        t: 'p',
+        html:
+          'Declaration alone gets your site “detected”, never counted. To claim it, serve the claim file at <code>https://&lt;host&gt;/.well-known/mitnc-site.json</code> (or add a TXT record at <code>_mitnc.&lt;host&gt;</code> with value <code>v=mitnc1</code>). Every subdomain is checked on its own.',
+      },
+      {
+        t: 'code',
+        text: '{"mitnc":"1.0","claim":"site"}',
+      },
+      {
+        t: 'p',
+        html:
+          'Then paste the host into the box on the <a href="/">home page</a> or open <code>/check?url=&lt;host&gt;</code>. The registry re-reads robots.txt, TDM signals and the claim file, probes your homepage as ClaudeBot and as a browser, and when the evidence holds your site becomes <strong>claimed · probed 403</strong> with a registry number, badge and share card. There is no account and no e-mail.',
+      },
+      { t: 'h2', text: 'What this does — and does not — do' },
+      {
+        t: 'ul',
+        items: [
+          'This configuration refuses Anthropic’s crawlers and agents. If you want search engines and other AI readers to keep indexing or citing your site (useful for visibility), allow them explicitly: keep them out of the block list, and consider <code>Content-Signal: search=yes, ai-input=yes, ai-train=no</code> under <code>User-agent: *</code>.',
+          'robots.txt, a TDM reservation and a 403 are technical signals, not legal advice and not a court-tested contract. Read <a href="/what-this-is-not">What this is not</a> and <a href="/faq">the FAQ</a> before relying on them.',
+          'Blocking one Anthropic user agent does not block the others, and blocking a domain does not block subdomains. Check each host separately.',
+        ],
+      },
+      { t: 'h2', text: 'Sources' },
+      {
+        t: 'ul',
+        items: [
+          '<a href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" rel="noopener">Anthropic Help Center: Does Anthropic crawl data from the web, and how can site owners block the crawler?</a>',
+          '<a href="https://claude.com/crawling/bots.json" rel="noopener">Anthropic bot IP list</a>',
+          '<a href="https://www.w3.org/community/reports/tdm/respec-w3c-tdm-protocol/" rel="noopener">W3C Community Group: TDM Reservation Protocol</a>',
+        ],
+      },
+    ],
+  };
+
+  return [why, faq, blockClaudebot, use, notAbout, data, about];
 }
