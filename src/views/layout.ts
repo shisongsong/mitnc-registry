@@ -3,6 +3,7 @@ import type { PageContext, StaticPageKey } from '../content/types';
 import { html, raw, type SafeHtml } from '../lib/html';
 import { htmlLang, type Lang } from '../lib/lang';
 import { jsonLdGraph, pageUrl } from '../lib/seo';
+import { BING_SITE_VERIFICATION } from '../lib/site-verification';
 import { STYLES_CSS } from './styles-data';
 
 const FAVICON =
@@ -55,6 +56,7 @@ ${input.noindex ? '' : html`<link rel="alternate" hreflang="en" href="${enUrl}">
 <link rel="alternate" hreflang="zh-CN" href="${zhUrl}">
 <link rel="alternate" hreflang="x-default" href="${enUrl}">`}
 <link rel="alternate" type="application/atom+xml" title="MITNC Registry — newest claims" href="${base}/feed.xml">
+<meta name="msvalidate.01" content="${BING_SITE_VERIFICATION}">
 <meta name="application-name" content="MITNC Registry">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0c09">

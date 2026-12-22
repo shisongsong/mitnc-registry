@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type AppDeps } from '../src/app';
 import { renderCardPng } from '../src/lib/card';
 import { INDEXNOW_KEY } from '../src/lib/indexnow';
+import { BING_SITE_VERIFICATION, GOOGLE_SITE_VERIFICATION_BODY, GOOGLE_SITE_VERIFICATION_FILE } from '../src/lib/site-verification';
 import type { AppConfig } from '../src/config';
 import { syntheticRepoUnknown, syntheticSiteUnknown, type Checker } from '../src/lib/checker';
 import {
@@ -538,6 +539,7 @@ describe('SEO and GEO discovery', () => {
     expect(en).toContain('<link rel="alternate" type="application/atom+xml"');
     expect(en).toContain('<meta property="og:image" content="https://registry.test/og.png">');
     expect(en).toContain('<meta name="robots" content="index, follow, max-image-preview:large">');
+    expect(en).toContain(`<meta name="msvalidate.01" content="${BING_SITE_VERIFICATION}">`);
     const jsonLd = JSON.parse(en.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)![1]);
     const types = jsonLd['@graph'].map((n: { '@type': string }) => n['@type']);
     expect(types).toEqual(expect.arrayContaining(['WebSite', 'WebPage', 'ItemList', 'Dataset']));
@@ -575,6 +577,11 @@ describe('SEO and GEO discovery', () => {
     expect(xml).toContain('<feed xmlns="http://www.w3.org/2005/Atom">');
     expect(xml).toContain('<title>No. 1 — github.com/foo/bar claimed</title>');
     expect(xml).toContain('https://registry.test/t/github.com/foo/bar');
+
+    const gscFile = await app.request(`/${GOOGLE_SITE_VERIFICATION_FILE}.html`);
+    expect(gscFile.status).toBe(200);
+    expect(gscFile.headers.get('content-type')).toContain('text/html');
+    expect(await gscFile.text()).toBe(GOOGLE_SITE_VERIFICATION_BODY);
 
     const keyFile = await app.request(`/${INDEXNOW_KEY}.txt`);
     expect(keyFile.status).toBe(200);

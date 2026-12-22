@@ -14,6 +14,7 @@ import { buildLlmsTxt } from './lib/llms';
 import { buildRegistryCsv, buildRegistryJson, buildResultModel } from './lib/present';
 import { findEntry, type SiteEntry } from './lib/registry';
 import { OG_PNG_BASE64 } from './lib/og-data';
+import { GOOGLE_SITE_VERIFICATION_BODY, GOOGLE_SITE_VERIFICATION_FILE } from './lib/site-verification';
 import { operatorRobotsTxt } from './lib/robots';
 import { buildSitemapXml } from './lib/sitemap';
 import { SITE_CLAIM_CONTENT, TDMREP_CONTENT } from './lib/mitnc-files';
@@ -327,6 +328,11 @@ export function createApp(deps: AppDeps): Hono {
   app.get(`/${INDEXNOW_KEY}.txt`, (c) => {
     c.header('cache-control', 'public, max-age=3600');
     return c.text(INDEXNOW_KEY, 200, { 'content-type': 'text/plain; charset=utf-8' });
+  });
+
+  app.get(`/${GOOGLE_SITE_VERIFICATION_FILE}.html`, (c) => {
+    c.header('cache-control', 'public, max-age=300');
+    return c.text(GOOGLE_SITE_VERIFICATION_BODY, 200, { 'content-type': 'text/html; charset=utf-8' });
   });
 
   app.get('/og.png', (c) => {
