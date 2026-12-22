@@ -259,7 +259,7 @@ export function renderResult(input: ResultInput): SafeHtml {
         <div class="share-grid">
           <figure class="card-figure">
             <img
-              src="/card/${e.id}.png"
+              src="${model.share.card_png}"
               alt="${r.cardAlt.replace('{id}', e.id).replace('{number}', String(e.number ?? ''))}"
               width="1200"
               height="630"

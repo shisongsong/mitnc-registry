@@ -119,8 +119,8 @@ export function buildResultModel(input: ResultModelInput): ResultModel {
       badgeMd && entry.listing === 'claimed'
         ? {
             text: shareText(entry, base, lang),
-            card_png: `${base}/card/${entry.id}.png`,
-            card_svg: `${base}/card/${entry.id}.svg`,
+            card_png: `${base}/card/${entry.id}.png?v=2`,
+            card_svg: `${base}/card/${entry.id}.svg?v=2`,
             badge_markdown: badgeMd,
           }
         : null;
@@ -167,8 +167,8 @@ export function buildResultModel(input: ResultModelInput): ResultModel {
     badgeMd && entry.listing === 'claimed'
       ? {
           text: shareText(entry, base, lang),
-          card_png: `${base}/card/${entry.id}.png`,
-          card_svg: `${base}/card/${entry.id}.svg`,
+          card_png: `${base}/card/${entry.id}.png?v=2`,
+          card_svg: `${base}/card/${entry.id}.svg?v=2`,
           badge_markdown: badgeMd,
         }
       : null;

@@ -253,12 +253,12 @@ describe('result pages', () => {
     expect(text).toContain('No. 1');
     expect(text).toContain('A claimed &lt;repo&gt; &amp; friends');
     expect(text).toContain('/badge/github.com/foo/bar.svg');
-    expect(text).toContain('/card/github.com/foo/bar.png');
+    expect(text).toContain('/card/github.com/foo/bar.png?v=2');
     expect(text).toContain('id="badge-md"');
     expect(text).toContain('data-copy-target="#badge-md"');
     expect(text).toContain('@alice');
     expect(text).toContain('abcdef1234');
-    expect(text).toContain('property="og:image" content="https://registry.test/card/github.com/foo/bar.png"');
+    expect(text).toContain('property="og:image" content="https://registry.test/card/github.com/foo/bar.png?v=2"');
   });
 
   it('serves JSON by suffix and by Accept negotiation', async () => {
