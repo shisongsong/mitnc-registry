@@ -204,8 +204,9 @@ async function main(): Promise<void> {
     // their last check is older than RECHECK_HOURS (default 7 days). This
     // keeps the GitHub API budget for new candidates and stale re-checks.
     if (
-      entry?.listing !== 'claimed' &&
-      typeof entry?.last_verified_at === 'string' &&
+      entry?.kind === 'repo' &&
+      entry.listing !== 'claimed' &&
+      typeof entry.last_verified_at === 'string' &&
       Date.now() - Date.parse(entry.last_verified_at) < recheckMs
     ) {
       freshSkipped += 1;
