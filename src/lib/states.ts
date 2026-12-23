@@ -63,11 +63,10 @@ export function deriveSiteState(entry: SiteEntry): SiteStateView {
 
   const claimed = entry.listing === 'claimed';
 
-  if (!primary.declared) {
-    // A claim without a declaration is not a listing; scanner will downgrade it.
-    return { state: 'open', action: 'block' };
+  if (!claimed) {
+    if (!primary.declared) return { state: 'open', action: 'block' };
+    return { state: 'declared_detected', action: 'claim_site' };
   }
-  if (!claimed) return { state: 'declared_detected', action: 'claim_site' };
 
   const unverifiedHosts = entry.hosts
     .filter((h) => h.host !== primary.host && (h.unreadable || !h.declared || !(h.claim_wellknown || h.claim_dns)))

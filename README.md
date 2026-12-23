@@ -170,6 +170,10 @@ With a VPS, put Caddy in front (`deploy/Caddyfile`, `deploy/mitnc-registry.servi
 
 CORS is open (`access-control-allow-origin: *`) on JSON, CSV, SVG/PNG and snapshot responses.
 
+## Claim lock
+
+A claim is locked once granted. Re-scans never un-claim a previously claimed repo or site because of transient failures, license/claim-file edits or other deploys; the entry keeps its listing and number and records `drift` (`since`, `last_checked_at`, `reasons`) in `registry.json` and result JSON until live evidence recovers. Explicit `suppressEntry` still removes an entry; numbers are never reused.
+
 ## Storage and persistence
 
 - **R2 bucket `mitnc-registry`** (Cloudflare R2, free tier):

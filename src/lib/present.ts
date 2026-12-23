@@ -68,6 +68,7 @@ function repoEvidence(entry: RepoEntry): Record<string, unknown> {
         }
       : null,
     claim_note: entry.claim_note,
+    drift: entry.drift ?? null,
   };
 }
 
@@ -75,6 +76,7 @@ function siteEvidence(entry: SiteEntry): Record<string, unknown> {
   return {
     hosts: entry.hosts,
     claim_method: entry.claim_method,
+    drift: entry.drift ?? null,
     unverified_hosts: deriveSiteState(entry).unverifiedHosts ?? [],
   };
 }
@@ -182,6 +184,7 @@ export function buildResultModel(input: ResultModelInput): ResultModel {
     listing: entry.listing,
     number: entry.listing === 'claimed' ? (entry.number ?? null) : null,
     claimed_at: entry.listing === 'claimed' ? (entry.claimed_at ?? null) : null,
+    drift: entry.drift ?? null,
     first_seen_at: entry.first_seen_at,
     last_verified_at: entry.last_verified_at,
     error: entry.error ?? null,

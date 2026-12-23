@@ -103,17 +103,21 @@ describe('recordRepoScan + deriveRepoState', () => {
     expect(deriveRepoState(out.entry, reg)).toEqual({ state: 'other_license', action: 'switch' });
   });
 
-  it('downgrades and retires the number when a claim disappears, and never reuses numbers', () => {
+  it('locks a claimed repo when proof drifts, then clears drift on recovery', () => {
     const reg = emptyRegistry(NOW);
     const claim = { login: 'foo', commit: 'abc', committed_at: null, permission: 'admin' as const, method: 'commit' as const };
     recordRepoScan(reg, repoResult('github.com/foo/bar', { ...MITNC_FACTS, claim }), NOW);
-    const downgraded = recordRepoScan(reg, repoResult('github.com/foo/bar', MITNC_FACTS), NOW) as { entry?: any };
-    expect(downgraded.entry.listing).toBe('detected');
-    expect(downgraded.entry.number).toBeUndefined();
-    expect(reg.changes.at(-1)).toMatchObject({ type: 'downgraded' });
-    const reclaimed = recordRepoScan(reg, repoResult('github.com/foo/bar', { ...MITNC_FACTS, claim }), NOW) as { entry?: any };
-    expect(reclaimed.entry.number).toBe(2);
-    expect(reg.next_number).toBe(3);
+    const drifted = recordRepoScan(reg, repoResult('github.com/foo/bar', MITNC_FACTS), NOW) as { entry?: any };
+    expect(drifted.entry.listing).toBe('claimed');
+    expect(drifted.entry.number).toBe(1);
+    expect(drifted.entry.claim).toMatchObject({ login: 'foo' });
+    expect(drifted.entry.drift.reasons).toEqual(['claim']);
+    expect(reg.changes.at(-1)).toMatchObject({ type: 'claimed' });
+    const recovered = recordRepoScan(reg, repoResult('github.com/foo/bar', { ...MITNC_FACTS, claim }), NOW) as { entry?: any };
+    expect(recovered.entry.listing).toBe('claimed');
+    expect(recovered.entry.number).toBe(1);
+    expect(recovered.entry.drift).toBeUndefined();
+    expect(reg.next_number).toBe(2);
   });
 
   it('keeps existing data on transient scan errors and handles not_found positively', () => {
@@ -125,9 +129,11 @@ describe('recordRepoScan + deriveRepoState', () => {
     expect(reg.entries[0]?.listing).toBe('claimed');
     const missing = recordRepoScan(reg, { ok: false, id: 'github.com/foo/bar', reason: 'not_found' }, NOW) as { entry?: any };
     expect(missing.entry.readable).toBe(false);
-    expect(missing.entry.listing).toBe('detected');
+    expect(missing.entry.listing).toBe('claimed');
+    expect(missing.entry.number).toBe(1);
+    expect(missing.entry.drift.reasons).toEqual(['not_found']);
     expect(deriveRepoState(missing.entry, reg)).toEqual({ state: 'unknown', action: 'none' });
-    expect(computeCounts(reg).repos).toBe(0);
+    expect(computeCounts(reg).repos).toBe(1);
   });
 
   it('folds forks of a claimed upstream and removes previously stored fork entries', () => {
@@ -196,7 +202,7 @@ describe('recordSiteScan + deriveSiteState', () => {
     expect(deriveSiteState(out.entry!)).toEqual({ state: 'open', action: 'block' });
   });
 
-  it('does not downgrade a claimed site when the scan is transiently unreadable, but downgrades on positive disproof', () => {
+  it('does not downgrade a claimed site when unreadable or on positive disproof, but records drift', () => {
     const reg = emptyRegistry(NOW);
     const claimedEv = hostEvidence({ declared: true, claim_wellknown: true });
     recordSiteScan(reg, siteResult([claimedEv]), NOW);
@@ -206,10 +212,16 @@ describe('recordSiteScan + deriveSiteState', () => {
     expect(kept.entry?.number).toBe(1);
     expect(kept.entry?.hosts[0]?.declared).toBe(true); // old evidence kept
     const revoked = hostEvidence({ declared: false, claim_wellknown: false });
-    const down = recordSiteScan(reg, siteResult([revoked]), NOW) as { entry?: SiteEntry };
-    expect(down.entry?.listing).toBe('detected');
-    expect(down.entry?.number).toBeUndefined();
-    expect(reg.changes.at(-1)).toMatchObject({ type: 'downgraded' });
+    const locked = recordSiteScan(reg, siteResult([revoked]), NOW) as { entry?: SiteEntry };
+    expect(locked.entry?.listing).toBe('claimed');
+    expect(locked.entry?.number).toBe(1);
+    expect(locked.entry?.claim_method).toBe('well-known');
+    expect(locked.entry?.drift?.reasons).toEqual(['no_claim_proof', 'not_declared']);
+    expect(reg.changes.at(-1)).toMatchObject({ type: 'claimed' });
+    const recovered = recordSiteScan(reg, siteResult([claimedEv]), NOW) as { entry?: SiteEntry };
+    expect(recovered.entry?.listing).toBe('claimed');
+    expect(recovered.entry?.drift).toBeUndefined();
+    expect(reg.next_number).toBe(2);
   });
 
   it('derives partial when an extra host lacks a claim', () => {

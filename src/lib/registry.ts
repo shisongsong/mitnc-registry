@@ -29,6 +29,12 @@ export interface RepoFacts {
   claim_note: string | null;
 }
 
+export interface ClaimDrift {
+  since: string;
+  last_checked_at: string;
+  reasons: string[];
+}
+
 export interface RepoEntry extends RepoFacts {
   id: string;
   kind: 'repo';
@@ -40,6 +46,8 @@ export interface RepoEntry extends RepoFacts {
   readable: boolean;
   unreadable_reason?: 'not_found';
   error?: string;
+  /** Present when a locked claim's live evidence currently fails re-verification. */
+  drift?: ClaimDrift;
 }
 
 export interface HostEvidence {
@@ -73,6 +81,8 @@ export interface SiteEntry {
   hosts: HostEvidence[];
   claim_method: 'well-known' | 'dns' | null;
   error?: string;
+  /** Present when a locked claim's live evidence currently fails re-verification. */
+  drift?: ClaimDrift;
 }
 
 export type Entry = RepoEntry | SiteEntry;
@@ -146,6 +156,11 @@ function validClaimDate(value: string | null | undefined, nowIso: string): strin
   return new Date(t).toISOString();
 }
 
+function driftFor(existing: { drift?: ClaimDrift } | undefined, reasons: string[], nowIso: string): ClaimDrift | undefined {
+  if (reasons.length === 0) return undefined;
+  return { since: existing?.drift?.since ?? nowIso, last_checked_at: nowIso, reasons: [...new Set(reasons)].sort() };
+}
+
 function foldForks(reg: RegistryFile, parentId: string, nowIso: string): void {
   for (let i = reg.entries.length - 1; i >= 0; i--) {
     const e = reg.entries[i]!;
@@ -165,7 +180,20 @@ export function recordRepoScan(reg: RegistryFile, result: RepoScanResult, nowIso
   if (!result.ok) {
     if (result.reason === 'not_found') {
       if (!existing) return { error: 'not_found' };
-      if (existing.listing === 'claimed') pushChange(reg, { at: nowIso, id, kind: 'repo', type: 'removed' });
+      // Claims are locked: a previously claimed repo is not un-claimed by a
+      // missing/renamed/private target. Flag drift and keep its number/listing.
+      if (existing.listing === 'claimed') {
+        const updated: RepoEntry = {
+          ...existing,
+          readable: false,
+          unreadable_reason: 'not_found',
+          error: undefined,
+          drift: driftFor(existing, ['not_found'], nowIso),
+          last_verified_at: nowIso,
+        };
+        reg.entries[idx] = updated;
+        return { entry: updated };
+      }
       const updated: RepoEntry = {
         ...existing,
         readable: false,
@@ -197,30 +225,40 @@ export function recordRepoScan(reg: RegistryFile, result: RepoScanResult, nowIso
   }
 
   const claimedNow = facts.license_kind === 'mitnc' && facts.mitnc_status === 'exact' && facts.claim !== null;
+  const wasClaimed = existing?.listing === 'claimed';
   const entry: RepoEntry = {
     ...facts,
+    // A claim, once granted, is locked. Live drift is recorded, not downgraded.
+    claim: facts.claim ?? (wasClaimed ? existing.claim : null),
+    claim_note: facts.claim_note ?? (wasClaimed ? existing.claim_note : null),
     id,
     kind: 'repo',
-    listing: claimedNow ? 'claimed' : 'detected',
+    listing: claimedNow || wasClaimed ? 'claimed' : 'detected',
     first_seen_at: existing?.first_seen_at ?? nowIso,
     last_verified_at: nowIso,
     readable: true,
   };
-  if (existing?.number != null) entry.number = existing.number;
-  if (existing?.claimed_at) entry.claimed_at = existing.claimed_at;
-
+  if (entry.listing === 'claimed') {
+    if (existing?.number != null) entry.number = existing.number;
+    if (existing?.claimed_at) entry.claimed_at = existing.claimed_at;
+    if (wasClaimed && !claimedNow) {
+      const reasons = [];
+      if (facts.license_kind !== 'mitnc' || facts.mitnc_status !== 'exact') reasons.push('license');
+      if (facts.claim === null) reasons.push('claim');
+      entry.drift = driftFor(existing, reasons, nowIso);
+    }
+  }
   if (claimedNow) {
     if (entry.number == null) {
       entry.number = reg.next_number;
       reg.next_number += 1;
       entry.claimed_at = validClaimDate(facts.claim?.committed_at, nowIso) ?? nowIso;
     }
-    if (existing?.listing !== 'claimed') {
+    if (!wasClaimed) {
       pushChange(reg, { at: nowIso, id, kind: 'repo', type: 'claimed', number: entry.number });
     }
-  } else {
-    if (existing?.listing === 'claimed') pushChange(reg, { at: nowIso, id, kind: 'repo', type: 'downgraded' });
-    else if (!existing) pushChange(reg, { at: nowIso, id, kind: 'repo', type: 'detected' });
+  } else if (!wasClaimed) {
+    if (!existing) pushChange(reg, { at: nowIso, id, kind: 'repo', type: 'detected' });
     delete entry.number;
     delete entry.claimed_at;
   }
@@ -249,18 +287,28 @@ export function recordSiteScan(reg: RegistryFile, result: SiteScanResult, nowIso
 
   const claimMethod: 'well-known' | 'dns' | null = primary.claim_wellknown ? 'well-known' : primary.claim_dns ? 'dns' : null;
   const claimedNow = !primary.unreadable && primary.declared && claimMethod !== null;
+  const wasClaimed = existing?.listing === 'claimed';
 
   const entry: SiteEntry = {
     id,
     kind: 'site',
-    listing: claimedNow ? 'claimed' : 'detected',
+    // A claim, once granted, is locked. Live drift is recorded, not downgraded.
+    listing: claimedNow || wasClaimed ? 'claimed' : 'detected',
     first_seen_at: existing?.first_seen_at ?? nowIso,
     last_verified_at: nowIso,
     hosts,
-    claim_method: claimMethod,
+    claim_method: claimMethod ?? (wasClaimed ? existing.claim_method : null),
   };
-  if (existing?.number != null) entry.number = existing.number;
-  if (existing?.claimed_at) entry.claimed_at = existing.claimed_at;
+  if (entry.listing === 'claimed') {
+    if (existing?.number != null) entry.number = existing.number;
+    if (existing?.claimed_at) entry.claimed_at = existing.claimed_at;
+    if (wasClaimed && !claimedNow) {
+      const reasons = [];
+      if (!primary.declared) reasons.push('not_declared');
+      if (claimMethod === null) reasons.push('no_claim_proof');
+      entry.drift = driftFor(existing, reasons, nowIso);
+    }
+  }
 
   if (claimedNow) {
     if (entry.number == null) {
@@ -268,12 +316,11 @@ export function recordSiteScan(reg: RegistryFile, result: SiteScanResult, nowIso
       reg.next_number += 1;
       entry.claimed_at = nowIso;
     }
-    if (existing?.listing !== 'claimed') {
+    if (!wasClaimed) {
       pushChange(reg, { at: nowIso, id, kind: 'site', type: 'claimed', number: entry.number });
     }
-  } else {
-    if (existing?.listing === 'claimed') pushChange(reg, { at: nowIso, id, kind: 'site', type: 'downgraded' });
-    else if (!existing) pushChange(reg, { at: nowIso, id, kind: 'site', type: 'detected' });
+  } else if (!wasClaimed) {
+    if (!existing) pushChange(reg, { at: nowIso, id, kind: 'site', type: 'detected' });
     delete entry.number;
     delete entry.claimed_at;
   }
