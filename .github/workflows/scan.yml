@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      discover_limit:
+        description: "Max new MITNC adopter candidates to scan this run"
+        required: false
+        default: "250"
 
 permissions:
   contents: read
@@ -38,4 +43,5 @@ jobs:
           IMPORT_TOKEN: ${{ secrets.IMPORT_TOKEN }}
           SCAN_GITHUB_TOKEN: ${{ secrets.SCAN_GITHUB_TOKEN }}
           MITNC_SIGNING_KEY: ${{ secrets.MITNC_SIGNING_KEY }}
+          DISCOVER_LIMIT: ${{ github.event.inputs.discover_limit || '250' }}
         run: pnpm ci:sync

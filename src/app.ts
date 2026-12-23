@@ -7,6 +7,7 @@ import { renderBadgeSvg } from './lib/badge';
 import { renderCardSvg } from './lib/card-svg';
 import type { Checker } from './lib/checker';
 import { parseInput, parseResultId } from './lib/ids';
+import { buildRegistryIndex, searchDetected, type RegistryIndex } from './lib/index-data';
 import { parseLang, type Lang } from './lib/lang';
 import { buildAtomFeed } from './lib/feed';
 import { INDEXNOW_KEY } from './lib/indexnow';
@@ -33,6 +34,8 @@ export interface AppDeps {
   renderPng?: (svg: string) => Uint8Array | Buffer | Promise<Uint8Array | Buffer>;
   /** Worker runtime: read pre-rendered PNGs (free-plan Workers cannot run resvg). */
   pngStore?: { get(id: string): Promise<Uint8Array | null> };
+  /** Worker runtime: derived index.json in R2 for fast list/search pages. */
+  indexStore?: { get(): Promise<string | null> };
 }
 
 const ANTHROPIC_UA_RE = /ClaudeBot|Claude-SearchBot|Claude-User|Claude-Agent/i;
@@ -342,11 +345,62 @@ export function createApp(deps: AppDeps): Hono {
     return c.body(base64ToBytes(OG_PNG_BASE64), 200, { 'content-type': 'image/png' });
   });
 
+  let indexCache: { raw: string; index: RegistryIndex } | null = null;
+  async function loadIndex(): Promise<RegistryIndex> {
+    if (deps.indexStore) {
+      try {
+        const raw = await deps.indexStore.get();
+        if (raw) {
+          if (indexCache && indexCache.raw === raw) return indexCache.index;
+          const index = JSON.parse(raw) as RegistryIndex;
+          if (index && index.version === 1 && Array.isArray(index.entries)) {
+            indexCache = { raw, index };
+            return index;
+          }
+        }
+      } catch {
+        // fall through to building from the canonical registry
+      }
+    }
+    return buildRegistryIndex(await store.load());
+  }
+
+  function detectedQuery(c: Context) {
+    const url = new URL(c.req.url);
+    return {
+      q: url.searchParams.get('q'),
+      page: url.searchParams.get('page'),
+      per: url.searchParams.get('per'),
+      sort: url.searchParams.get('sort'),
+    };
+  }
+
   app.get('/detected', async (c) => {
     const lang = resolveLang(c);
-    const reg = await store.load();
-    const body = renderDetected({ lang, origin, reg, path: '/detected', search: searchOf(c), ctx: ctx() });
+    const index = await loadIndex();
+    const result = searchDetected(index, detectedQuery(c));
+    const body = renderDetected({ lang, origin, path: '/detected', search: searchOf(c), ctx: ctx(), index, result });
     return c.html(body.value);
+  });
+
+  app.get('/detected.json', async (c) => {
+    const index = await loadIndex();
+    const result = searchDetected(index, detectedQuery(c));
+    return jsonWithCors(c, {
+      generated_at: index.updated_at,
+      query: result.q,
+      sort: result.sort,
+      page: result.page,
+      per_page: result.per_page,
+      total: result.total,
+      total_pages: result.total_pages,
+      counts: index.counts,
+      entries: result.entries.map((entry) => ({
+        ...entry,
+        claimed: entry.listing === 'claimed',
+        result_page: `${origin}/t/${entry.id}`,
+      })),
+    });
   });
 
   for (const page of STATIC_PAGES) {

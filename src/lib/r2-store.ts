@@ -21,6 +21,8 @@ export interface R2BucketLike {
 }
 
 const REGISTRY_KEY = 'registry.json';
+const INDEX_KEY = 'index.json';
+const DISCOVERY_KEY = 'discovery-state.json';
 const SNAPSHOT_RE = /^\d{4}-\d{2}-\d{2}\.json(\.sig)?$/;
 
 export interface R2StoreOptions {
@@ -120,5 +122,25 @@ export class R2RegistryStore implements RegistryStoreLike {
     const object = await this.bucket.get(`cards/${id}.png`);
     if (!object) return null;
     return new Uint8Array(await object.arrayBuffer());
+  }
+
+  /** Derived lightweight index powering /detected pagination and search. */
+  async getIndexJson(): Promise<string | null> {
+    const object = await this.bucket.get(INDEX_KEY);
+    return object ? object.text() : null;
+  }
+
+  async putIndexJson(body: string): Promise<void> {
+    await this.bucket.put(INDEX_KEY, body, { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+  }
+
+  /** Crawl frontier memory: candidates the scanner already rejected. */
+  async getDiscoveryStateJson(): Promise<string | null> {
+    const object = await this.bucket.get(DISCOVERY_KEY);
+    return object ? object.text() : null;
+  }
+
+  async putDiscoveryStateJson(body: string): Promise<void> {
+    await this.bucket.put(DISCOVERY_KEY, body, { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
   }
 }

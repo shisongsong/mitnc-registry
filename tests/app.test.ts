@@ -610,6 +610,23 @@ describe('SEO and GEO discovery', () => {
     expect(home).toContain('href="/detected"');
     const sitemap = await (await app.request('/sitemap.xml')).text();
     expect(sitemap).toContain('<loc>https://registry.test/detected</loc>');
+    const none = await (await app.request('/detected?q=zzzznotfound')).text();
+    expect(none).toContain('No detected repositories match');
+  });
+
+  it('serves paginated and searchable /detected.json', async () => {
+    const { app } = await setup();
+    const all = await j(app.request('/detected.json?per=1&page=1'));
+    expect(all.total).toBeGreaterThan(0);
+    expect(all.page).toBe(1);
+    expect(all.per_page).toBe(1);
+    expect(all.entries[0].result_page).toContain('https://registry.test/t/');
+    const found = await j(app.request('/detected.json?q=baz'));
+    expect(found.total).toBe(1);
+    expect(found.entries[0].id).toBe('github.com/foo/baz');
+    const empty = await j(app.request('/detected.json?q=zzzznotfound'));
+    expect(empty.total).toBe(0);
+    expect(empty.entries).toEqual([]);
   });
 
   it('llms.txt carries canonical answers and citation guidance', async () => {

@@ -2,6 +2,7 @@ import type { AppConfig } from './config';
 import { createApp } from './app';
 import { createChecker } from './lib/checker';
 import { GitHub } from './lib/github';
+import { buildRegistryIndex } from './lib/index-data';
 import { R2RegistryStore, type R2BucketLike } from './lib/r2-store';
 import { recordRepoScan, recordSiteScan, type RepoScanResult, type SiteScanResult } from './lib/registry';
 import { createDohResolveTxt, createWorkerFetch } from './lib/worker-fetch';
@@ -112,6 +113,47 @@ async function handleInternal(
     }
   }
 
+  if (request.method === 'POST' && path === '/internal/index') {
+    try {
+      const reg = await store.load();
+      const index = buildRegistryIndex(reg);
+      const body = JSON.stringify(index);
+      await store.putIndexJson(body);
+      return jsonResponse({ ok: true, entries: index.entries.length, bytes: body.length });
+    } catch (err) {
+      return jsonResponse({ error: 'index_failed', detail: err instanceof Error ? err.message : 'unknown' }, 500);
+    }
+  }
+
+  if (request.method === 'GET' && path === '/internal/discovery') {
+    try {
+      const text = await store.getDiscoveryStateJson();
+      return new Response(text ?? JSON.stringify({ rejected: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    } catch (err) {
+      return jsonResponse({ error: 'discovery_read_failed', detail: err instanceof Error ? err.message : 'unknown' }, 500);
+    }
+  }
+
+  if (request.method === 'PUT' && path === '/internal/discovery') {
+    const text = await request.text();
+    if (!text || text.length > 2_000_000) return jsonResponse({ error: 'bad_body' }, 400);
+    try {
+      const parsed = JSON.parse(text) as { rejected?: unknown };
+      if (!Array.isArray(parsed.rejected)) return jsonResponse({ error: 'bad_shape' }, 400);
+    } catch {
+      return jsonResponse({ error: 'bad_json' }, 400);
+    }
+    try {
+      await store.putDiscoveryStateJson(text);
+      return jsonResponse({ ok: true });
+    } catch (err) {
+      return jsonResponse({ error: 'discovery_write_failed', detail: err instanceof Error ? err.message : 'unknown' }, 500);
+    }
+  }
+
   if (request.method === 'POST' && path === '/internal/snapshot') {
     const date = url.searchParams.get('date') ?? new Date().toISOString().slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return jsonResponse({ error: 'bad_date' }, 400);
@@ -188,6 +230,7 @@ function getRuntime(env: WorkerEnv): Runtime {
     store,
     checker,
     pngStore: { get: (id) => store.getCardPng(id) },
+    indexStore: { get: () => store.getIndexJson() },
   });
   runtime = { app, store, config };
   return runtime;

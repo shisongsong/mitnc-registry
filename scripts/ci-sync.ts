@@ -139,6 +139,50 @@ async function discoverRepos(token: string): Promise<string[]> {
   return [...ids];
 }
 
+
+interface AwesomeAdopter {
+  repo?: string;
+  stars?: number;
+  evidence_class?: string;
+}
+
+/**
+ * Candidate backlog from the independent awesome-mitnc index (adopters only;
+ * no claims or evidence are imported from it — every repo is verified here
+ * from GitHub's own LICENSE file and claim commit). Confirmed LICENSE-file
+ * adopters come first, then by stars.
+ */
+async function awesomeCandidates(): Promise<string[]> {
+  try {
+    const res = await fetch('https://raw.githubusercontent.com/manuelpaulo/awesome-mitnc/main/data.json', {
+      headers: { 'user-agent': 'MITNCRegistryBot/1.0' },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      console.warn(`  awesome-mitnc ${res.status}`);
+      return [];
+    }
+    const data = (await res.json()) as { adopters?: AwesomeAdopter[] };
+    const list = (Array.isArray(data.adopters) ? data.adopters : [])
+      .filter((a) => typeof a.repo === 'string' && a.repo.includes('/'))
+      .sort((a, b) => {
+        const ca = a.evidence_class === 'confirmed' ? 1 : 0;
+        const cb = b.evidence_class === 'confirmed' ? 1 : 0;
+        return cb - ca || (b.stars ?? 0) - (a.stars ?? 0);
+      });
+    const ids: string[] = [];
+    for (const a of list) {
+      if (!a.repo) continue;
+      const parsed = parseInput(`https://github.com/${a.repo}`);
+      if (parsed.kind === 'repo' && parsed.id !== 'github.com/the-shop/mitnc') ids.push(parsed.id);
+    }
+    return [...new Set(ids)];
+  } catch (err) {
+    console.warn(`  awesome-mitnc failed: ${err instanceof Error ? err.message : String(err)}`);
+    return [];
+  }
+}
+
 async function main(): Promise<void> {
   const syncStartedAt = new Date().toISOString();
   const seedPath = resolve(process.env.SEED_FILE ?? 'data/seed.txt');
@@ -152,8 +196,21 @@ async function main(): Promise<void> {
     targets.set(id, { kind: 'site', id, hosts: merged });
   };
 
+  const recheckMs = Number(process.env.RECHECK_HOURS ?? '168') * 3600_000;
   const remote = await loadRegistry();
+  let freshSkipped = 0;
   for (const entry of remote.entries) {
+    // Claimed entries are re-verified every run; detected entries only when
+    // their last check is older than RECHECK_HOURS (default 7 days). This
+    // keeps the GitHub API budget for new candidates and stale re-checks.
+    if (
+      entry?.listing !== 'claimed' &&
+      typeof entry?.last_verified_at === 'string' &&
+      Date.now() - Date.parse(entry.last_verified_at) < recheckMs
+    ) {
+      freshSkipped += 1;
+      continue;
+    }
     if (entry?.kind === 'repo' && typeof entry.id === 'string') addRepo(entry.id);
     else if (entry?.kind === 'site' && typeof entry.id === 'string') {
       const hosts = Array.isArray(entry.hosts)
@@ -162,6 +219,7 @@ async function main(): Promise<void> {
       addSite(entry.id, hosts);
     }
   }
+  if (freshSkipped > 0) console.log(`Skipped ${freshSkipped} recently verified detected entries`);
   if (existsSync(seedPath)) {
     const lines = (await readFile(seedPath, 'utf8'))
       .split(/\r?\n/)
@@ -176,19 +234,30 @@ async function main(): Promise<void> {
   }
 
   const discovered = new Set<string>();
-  const discoverLimit = Number(process.env.DISCOVER_LIMIT ?? '100');
+  const rejectedNow: string[] = [];
+  const rejectedKnown = new Set<string>();
+  try {
+    const res = await siteFetch('/internal/discovery');
+    const data = (await res.json()) as { rejected?: unknown };
+    if (Array.isArray(data.rejected)) for (const id of data.rejected) if (typeof id === 'string') rejectedKnown.add(id);
+  } catch {
+    // older Worker or first run: start with an empty reject list
+  }
+  const discoverLimit = Number(process.env.DISCOVER_LIMIT ?? '250');
   const ghToken = process.env.SCAN_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
-  if (process.env.SKIP_DISCOVER !== '1' && discoverLimit > 0 && ghToken) {
-    const candidates = await discoverRepos(ghToken);
+  if (process.env.SKIP_DISCOVER !== '1' && discoverLimit > 0) {
+    const searchIds = ghToken ? await discoverRepos(ghToken) : [];
+    const awesomeIds = await awesomeCandidates();
+    const candidates = [...new Set([...searchIds, ...awesomeIds])];
     let added = 0;
     for (const id of candidates) {
-      if (targets.has(id)) continue;
+      if (targets.has(id) || rejectedKnown.has(id)) continue;
       addRepo(id);
       discovered.add(id);
       added += 1;
       if (added >= discoverLimit) break;
     }
-    console.log(`Discovered ${candidates.length} candidate repo(s); scanning ${added} new target(s)`);
+    console.log(`Discovered ${candidates.length} candidate repo(s) (${rejectedKnown.size} known rejects); scanning ${added} new target(s)`);
   }
 
   const deps: ScannerDeps = {
@@ -228,6 +297,7 @@ async function main(): Promise<void> {
       if (discovered.has(target.id)) {
         const exact = result.ok && result.facts.license_kind === 'mitnc' && result.facts.mitnc_status === 'exact';
         if (!exact) {
+          if (result.ok || result.reason === 'not_found') rejectedNow.push(target.id);
           console.log(`  skip  ${target.id}  not an exact MITNC-1.0 license (${state})`);
           continue;
         }
@@ -287,14 +357,42 @@ async function main(): Promise<void> {
     }
   }
 
+  if (process.env.SKIP_INDEX !== '1') {
+    try {
+      const res = await siteFetch('/internal/index', { method: 'POST' });
+      console.log(`  index: ${JSON.stringify(await res.json())}`);
+    } catch (err) {
+      console.warn(`  index rebuild failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  if (rejectedNow.length > 0 || process.env.SKIP_DISCOVER !== '1') {
+    try {
+      const all = Array.from(new Set([...rejectedKnown, ...rejectedNow])).slice(-15000);
+      const res = await siteFetch('/internal/discovery', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ rejected: all, updated_at: new Date().toISOString() }),
+      });
+      await res.json();
+      if (rejectedNow.length > 0) console.log(`  discovery rejects remembered: +${rejectedNow.length} (total ${all.length})`);
+    } catch (err) {
+      console.warn(`  discovery state save failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   if (process.env.SKIP_INDEXNOW !== '1') {
     try {
       const parsed = JSON.parse(latest.text) as {
         changes?: Array<{ at: string; id: string; type: string; number?: number }>;
       };
-      const fresh = (parsed.changes ?? []).filter((ch) => ch.type === 'claimed' && ch.number != null && ch.at >= syncStartedAt);
+      const fresh = (parsed.changes ?? []).filter(
+        (ch) => (ch.type === 'claimed' || ch.type === 'detected') && ch.at >= syncStartedAt,
+      );
       if (fresh.length > 0) {
-        const urlList = Array.from(new Set([`${siteUrl}/`, `${siteUrl}/feed.xml`, ...fresh.map((ch) => `${siteUrl}/t/${ch.id}`)]));
+        const urlList = Array.from(
+          new Set([`${siteUrl}/`, `${siteUrl}/detected`, `${siteUrl}/feed.xml`, ...fresh.slice(-1000).map((ch) => `${siteUrl}/t/${ch.id}`)]),
+        );
         const res = await fetch('https://api.indexnow.org/indexnow', {
           method: 'POST',
           headers: { 'content-type': 'application/json; charset=utf-8' },

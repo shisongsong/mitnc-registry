@@ -1,5 +1,6 @@
 import type { Lang } from './lang';
 import type { StaticPage } from '../content/types';
+import type { RegistryIndex } from './index-data';
 import type { RegistryFile, RepoEntry, SiteEntry } from './registry';
 
 const BASE_WEBSITE_NAME = 'MITNC Registry';
@@ -221,13 +222,13 @@ export function jsonLdGraph(base: string, nodes: Array<Record<string, unknown>>)
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': [websiteNode(base), ...nodes] }).replace(/</g, '\\u003c');
 }
 
-export function detectedJsonLd(base: string, reg: RegistryFile, lang: Lang): Array<Record<string, unknown>> {
+export function detectedJsonLd(base: string, index: RegistryIndex, lang: Lang): Array<Record<string, unknown>> {
   const clean = base.replace(/\/+$/, '');
   const url = pageUrl(clean, '/detected', lang);
   const title = lang === 'zh' ? '已检测到的 MITNC 采用者' : 'Detected MITNC adopters';
-  const ordered = reg.entries
+  const ordered = index.entries
     .filter((e) => e.listing !== 'claimed')
-    .sort((a, b) => (b.kind === 'repo' ? b.stars : 0) - (a.kind === 'repo' ? a.stars : 0) || a.id.localeCompare(b.id));
+    .sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || a.id.localeCompare(b.id));
   return [
     breadcrumbNode(clean, '/detected', lang, title),
     {

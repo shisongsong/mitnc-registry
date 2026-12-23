@@ -68,6 +68,15 @@ export interface UiCopy {
     empty: string;
     siteDeclared: string;
     siteOpen: string;
+    searchLabel: string;
+    searchPlaceholder: string;
+    searchButton: string;
+    clear: string;
+    totalLabel: string;
+    pageInfo: string;
+    prev: string;
+    next: string;
+    noResults: string;
   };
   result: {
     back: string;
@@ -224,6 +233,15 @@ const en: UiCopy = {
     empty: 'No detected entries yet.',
     siteDeclared: 'declared',
     siteOpen: 'open',
+    searchLabel: 'Search detected repositories',
+    searchPlaceholder: 'Filter by repository, owner or description…',
+    searchButton: 'Search',
+    clear: 'Clear',
+    totalLabel: '{n} detected, unclaimed entries',
+    pageInfo: 'Page {page} of {pages}',
+    prev: '← Prev',
+    next: 'Next →',
+    noResults: 'No detected repositories match “{q}”.',
   },
   result: {
     back: '← Registry',
@@ -441,6 +459,15 @@ const zh: UiCopy = {
     empty: '暂无已检测条目。',
     siteDeclared: '已声明',
     siteOpen: '开放',
+    searchLabel: '搜索已检测仓库',
+    searchPlaceholder: '按仓库、作者或描述筛选…',
+    searchButton: '搜索',
+    clear: '清除',
+    totalLabel: '共 {n} 条已检测、待认领条目',
+    pageInfo: '第 {page} / {pages} 页',
+    prev: '← 上一页',
+    next: '下一页 →',
+    noResults: '没有匹配“{q}”的已检测仓库。',
   },
   result: {
     back: '← 名册',

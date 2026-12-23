@@ -160,7 +160,8 @@ With a VPS, put Caddy in front (`deploy/Caddyfile`, `deploy/mitnc-registry.servi
 | `/snapshots/YYYY-MM-DD.json(.sig)` | Daily snapshots and signatures. |
 | `/robots.txt`, `/.well-known/tdmrep.json`, `/llms.txt` | Opt-out signals (robots includes the Sitemap line) and the agent guide with canonical answers. |
 | `/sitemap.xml` | Home, static pages, and stored entries that are readable, with `en` / `zh-CN` / `x-default` hreflang alternates. |
-| `/detected` | Public list of detected, unclaimed adopters (never counted) with links to their result pages; linked from the home page and footer. |
+| `/detected` | Public, paginated, searchable list of detected unclaimed adopters (`?q=&page=&per=&sort=`), linked from home and footer. Never counted. |
+| `/detected.json` | Same list as JSON for agents and tools (`q`, `page`, `per` ≤ 100, `sort=stars|recent`). |
 | `/feed.xml` | Atom feed of new claims (metadata only). |
 | `/og.png` | Site-wide 1200×630 social preview image (`pnpm og:build` regenerates it). |
 | `/71a5f90b28945f3e7f7d7c56dcbcdee6.txt` | IndexNow key file; `ci:sync` pings IndexNow when new claims appear (`SKIP_INDEXNOW=1` disables). |
@@ -168,6 +169,17 @@ With a VPS, put Caddy in front (`deploy/Caddyfile`, `deploy/mitnc-registry.servi
 | `/internal/import`, `/internal/snapshot`, `/internal/card/<id>.png` | Sync API for GitHub Actions, Bearer `IMPORT_TOKEN` only. Not listed anywhere public. |
 
 CORS is open (`access-control-allow-origin: *`) on JSON, CSV, SVG/PNG and snapshot responses.
+
+## Storage and persistence
+
+- **R2 bucket `mitnc-registry`** (Cloudflare R2, free tier):
+  - `registry.json` — canonical mutable registry (all entries and evidence), updated with ETag conditional puts (optimistic concurrency, retries).
+  - `snapshots/YYYY-MM-DD.json` + `.sig` — immutable daily signed snapshots for audit/reproducibility.
+  - `cards/<id>.png` — pre-rendered share cards for claimed entries.
+  - `index.json` — derived lightweight index rebuilt after each sync; powers `/detected` pagination/search and `/detected.json` (falls back to building from `registry.json` if missing).
+  - `discovery-state.json` — crawl frontier memory (candidate repos already rejected), so daily discovery keeps moving forward.
+- `ci:sync` (daily 03:17 UTC + manual dispatch with `discover_limit`) discovers candidates from GitHub `topic:mitnc`, README mentions, LICENSE code search, new `.mitnc.json` files and the awesome-mitnc adopter index, verifies each independently (exact MITNC-1.0 LICENSE only), re-checks claimed entries every run and detected entries older than `RECHECK_HOURS` (default 168), then rebuilds `index.json`.
+- Scale path: single-doc JSON + index is fine for thousands of entries; move the index/search to D1 (SQLite FTS) if the registry reaches five figures.
 
 ## Scanner details
 
