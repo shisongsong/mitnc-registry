@@ -122,6 +122,7 @@ async function discoverRepos(token: string): Promise<string[]> {
     { path: `/search/repositories?q=${encodeURIComponent('"MITNC-1.0" in:readme')}&sort=stars&order=desc&per_page=60` },
     { path: `/search/code?q=${encodeURIComponent('"MITNC-1.0" filename:LICENSE')}&per_page=60`, fromCode: true },
     { path: `/search/code?q=${encodeURIComponent('"MIT + NO CLAUDE" filename:LICENSE')}&per_page=60`, fromCode: true },
+    { path: `/search/code?q=${encodeURIComponent('filename:.mitnc.json')}&per_page=60`, fromCode: true },
   ];
   const ids = new Set<string>();
   for (const { path, fromCode } of queries) {
