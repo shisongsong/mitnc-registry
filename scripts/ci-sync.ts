@@ -198,6 +198,9 @@ async function main(): Promise<void> {
 
   const recheckMs = Number(process.env.RECHECK_HOURS ?? '168') * 3600_000;
   const remote = await loadRegistry();
+  const knownIds = new Set<string>(
+    remote.entries.map((e: { id?: unknown }) => e?.id).filter((id): id is string => typeof id === 'string'),
+  );
   let freshSkipped = 0;
   for (const entry of remote.entries) {
     // Claimed entries are re-verified every run; detected entries only when
@@ -252,7 +255,9 @@ async function main(): Promise<void> {
     const candidates = [...new Set([...searchIds, ...awesomeIds])];
     let added = 0;
     for (const id of candidates) {
-      if (targets.has(id) || rejectedKnown.has(id)) continue;
+      // knownIds includes fresh-skipped detected entries too: they must never be
+      // re-added as "new" candidates while their 7-day freshness window holds.
+      if (targets.has(id) || knownIds.has(id) || rejectedKnown.has(id)) continue;
       addRepo(id);
       discovered.add(id);
       added += 1;
