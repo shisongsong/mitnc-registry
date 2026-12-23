@@ -14,6 +14,7 @@ export function buildSitemapXml(origin: string, reg: RegistryFile): string {
   const base = origin.replace(/\/+$/, '');
   const urls: Array<{ path: string; lastmod?: string }> = [
     { path: '/', lastmod: reg.updated_at.slice(0, 10) },
+    { path: '/detected', lastmod: reg.updated_at.slice(0, 10) },
     ...STATIC_PAGES.map((page) => ({ path: page.path })),
   ];
   for (const entry of reg.entries) {

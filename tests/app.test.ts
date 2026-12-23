@@ -594,6 +594,24 @@ describe('SEO and GEO discovery', () => {
     expect(Array.from(bytes.slice(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   });
 
+  it('shows detected entries on /detected with links and never counts them', async () => {
+    const { app } = await setup();
+    const res = await app.request('/detected');
+    expect(res.status).toBe(200);
+    const en = await res.text();
+    expect(en).toContain('Detected MITNC adopters');
+    expect(en).toContain('href="/t/github.com/foo/baz"');
+    expect(en).toContain('MITNC · DETECTED');
+    expect(en).toContain('"@type":"CollectionPage"');
+    const zh = await (await app.request('/detected?lang=zh')).text();
+    expect(zh).toContain('已检测到的 MITNC 采用者');
+    expect(zh).toContain('href="/t/github.com/foo/baz?lang=zh"');
+    const home = await (await app.request('/')).text();
+    expect(home).toContain('href="/detected"');
+    const sitemap = await (await app.request('/sitemap.xml')).text();
+    expect(sitemap).toContain('<loc>https://registry.test/detected</loc>');
+  });
+
   it('llms.txt carries canonical answers and citation guidance', async () => {
     const { app } = await setup();
     const text = await (await app.request('/llms.txt')).text();

@@ -153,7 +153,7 @@ export function renderHome(input: HomeInput): SafeHtml {
           </div>`
         : html`<p class="empty">${h.rosterEmpty}</p>`
     }
-    ${counts.detected > 0 ? html`<p class="fineprint">${h.detectedNote.replace('{n}', String(counts.detected))}</p>` : ''}
+    ${counts.detected > 0 ? html`<p class="fineprint">${h.detectedNote.replace('{n}', String(counts.detected))} <a class="detected-link" href="/detected${lq}">${h.detectedLink}</a></p>` : ''}
   </div>
 </section>
 <section class="section section-sites" id="sites">

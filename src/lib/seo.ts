@@ -220,3 +220,37 @@ export function siteResultJsonLd(
 export function jsonLdGraph(base: string, nodes: Array<Record<string, unknown>>): string {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': [websiteNode(base), ...nodes] }).replace(/</g, '\\u003c');
 }
+
+export function detectedJsonLd(base: string, reg: RegistryFile, lang: Lang): Array<Record<string, unknown>> {
+  const clean = base.replace(/\/+$/, '');
+  const url = pageUrl(clean, '/detected', lang);
+  const title = lang === 'zh' ? '已检测到的 MITNC 采用者' : 'Detected MITNC adopters';
+  const ordered = reg.entries
+    .filter((e) => e.listing !== 'claimed')
+    .sort((a, b) => (b.kind === 'repo' ? b.stars : 0) - (a.kind === 'repo' ? a.stars : 0) || a.id.localeCompare(b.id));
+  return [
+    breadcrumbNode(clean, '/detected', lang, title),
+    {
+      '@type': 'CollectionPage',
+      '@id': `${url}#page`,
+      url,
+      name: title,
+      description:
+        lang === 'zh'
+          ? '已检测到、尚未认领的 MITNC-1.0 采用者仓库与站点。不计数，可随时申请下架。'
+          : 'Detected but unclaimed MITNC-1.0 adopter repositories and sites. Never counted; removed on request.',
+      inLanguage: lang === 'zh' ? 'zh-CN' : 'en',
+      isPartOf: { '@id': `${clean}/#website` },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: ordered.length,
+        itemListElement: ordered.slice(0, 300).map((entry, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: entry.id,
+          url: pageUrl(clean, `/t/${entry.id}`, lang),
+        })),
+      },
+    },
+  ];
+}

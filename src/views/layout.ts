@@ -108,6 +108,7 @@ ${body}
       <nav class="foot-links" aria-label="Footer">
         <a href="/why${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.why}</a>
         <a href="/mitnc-1-0${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.license}</a>
+        <a href="/detected${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.detected}</a>
         <a href="/faq${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.faq}</a>
         <a href="/block-claudebot${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.block}</a>
         <a href="/use${input.lang === 'zh' ? '?lang=zh' : ''}">${c.footer.use}</a>

@@ -20,6 +20,7 @@ import { buildSitemapXml } from './lib/sitemap';
 import { SITE_CLAIM_CONTENT, TDMREP_CONTENT } from './lib/mitnc-files';
 import type { RegistryStoreLike } from './lib/registry-store';
 import { renderBlocked, renderNotFound, renderSuppressed } from './views/error';
+import { renderDetected } from './views/detected';
 import { renderHome } from './views/home';
 import { renderResult } from './views/result';
 import { renderStaticPage } from './views/static';
@@ -339,6 +340,13 @@ export function createApp(deps: AppDeps): Hono {
     c.header('access-control-allow-origin', '*');
     c.header('cache-control', 'public, max-age=86400');
     return c.body(base64ToBytes(OG_PNG_BASE64), 200, { 'content-type': 'image/png' });
+  });
+
+  app.get('/detected', async (c) => {
+    const lang = resolveLang(c);
+    const reg = await store.load();
+    const body = renderDetected({ lang, origin, reg, path: '/detected', search: searchOf(c), ctx: ctx() });
+    return c.html(body.value);
   });
 
   for (const page of STATIC_PAGES) {

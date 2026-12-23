@@ -13,6 +13,7 @@ export interface UiCopy {
   footer: {
     why: string;
     license: string;
+    detected: string;
     faq: string;
     block: string;
     use: string;
@@ -50,8 +51,23 @@ export interface UiCopy {
     siteDeclared: string;
     sitePartial: string;
     detectedNote: string;
+    detectedLink: string;
     howTitle: string;
     howSteps: Array<{ title: string; text: string }>;
+  };
+  detectedPage: {
+    kicker: string;
+    title: string;
+    lede: string;
+    note: string;
+    sitesTitle: string;
+    colRepo: string;
+    colLicense: string;
+    colStars: string;
+    colState: string;
+    empty: string;
+    siteDeclared: string;
+    siteOpen: string;
   };
   result: {
     back: string;
@@ -143,6 +159,7 @@ const en: UiCopy = {
   footer: {
     why: 'Why',
     license: 'MITNC-1.0',
+    detected: 'Detected list',
     faq: 'FAQ',
     block: 'Block ClaudeBot',
     use: 'For license users',
@@ -186,12 +203,27 @@ const en: UiCopy = {
     siteDeclared: 'declared',
     sitePartial: 'partial hosts',
     detectedNote: 'Plus {n} detected, unconfirmed entries — never counted, removed on request.',
+    detectedLink: 'Browse all detected →',
     howTitle: 'How it works',
     howSteps: [
       { title: 'Paste a repo or a site', text: 'One box takes a GitHub repository URL or a website domain. That is the only form on this site.' },
       { title: 'Take one step', text: 'Switch the license, block the crawlers, or claim what you already changed. Do it yourself or copy a prompt for your agent.' },
       { title: 'Get listed', text: 'The registry re-checks the artifacts. Claimed entries get a number, a badge and a share card.' },
     ],
+  },
+  detectedPage: {
+    kicker: 'Detected · unclaimed',
+    title: 'Detected MITNC adopters',
+    lede: 'Repositories the scanner found with the MITNC-1.0 text in their LICENSE file, or declaring MITNC-1.0 in their README. They are detected, not counted — only claimed entries get a number, a badge and a share card.',
+    note: 'Open any repository to see its evidence and the one-step claim. Detected entries are never counted, never numbered, and removed on request without a reason.',
+    sitesTitle: 'Detected sites (unclaimed)',
+    colRepo: 'Repository',
+    colLicense: 'License',
+    colStars: 'Stars',
+    colState: 'Status',
+    empty: 'No detected entries yet.',
+    siteDeclared: 'declared',
+    siteOpen: 'open',
   },
   result: {
     back: '← Registry',
@@ -345,6 +377,7 @@ const zh: UiCopy = {
   footer: {
     why: '为什么',
     license: 'MITNC-1.0 许可证',
+    detected: '待认领列表',
     faq: '常见问题',
     block: '屏蔽 ClaudeBot',
     use: '许可证使用者',
@@ -387,12 +420,27 @@ const zh: UiCopy = {
     siteDeclared: '仅声明',
     sitePartial: '部分主机',
     detectedNote: '另有 {n} 条已检测但未确认的条目——不计数，可随时申请下架。',
+    detectedLink: '查看全部已检测 →',
     howTitle: '怎么运作',
     howSteps: [
       { title: '贴仓库或站点', text: '一个输入框接受 GitHub 仓库地址或网站域名。这是全站唯一的表单。' },
       { title: '做一步', text: '切换许可、屏蔽爬虫，或认领你已做的改动。自己动手，或复制提示词交给你的 agent。' },
       { title: '进入名册', text: '注册表会重新核验文件与信号。已认领条目获得编号、徽章和分享卡。' },
     ],
+  },
+  detectedPage: {
+    kicker: '已检测 · 待认领',
+    title: '已检测到的 MITNC 采用者',
+    lede: '扫描器在 LICENSE 文件中找到 MITNC-1.0 文本、或在 README 中声明 MITNC-1.0 的仓库。它们只是已检测，不计数——只有被维护者认领的条目才获得编号、徽章和分享卡。',
+    note: '打开任意仓库可查看证据，并一键认领。已检测条目不计数、不编号；任何人可随时申请下架，无需理由。',
+    sitesTitle: '已检测站点（未认领）',
+    colRepo: '仓库',
+    colLicense: '许可证',
+    colStars: 'Stars',
+    colState: '状态',
+    empty: '暂无已检测条目。',
+    siteDeclared: '已声明',
+    siteOpen: '开放',
   },
   result: {
     back: '← 名册',

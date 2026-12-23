@@ -160,6 +160,7 @@ With a VPS, put Caddy in front (`deploy/Caddyfile`, `deploy/mitnc-registry.servi
 | `/snapshots/YYYY-MM-DD.json(.sig)` | Daily snapshots and signatures. |
 | `/robots.txt`, `/.well-known/tdmrep.json`, `/llms.txt` | Opt-out signals (robots includes the Sitemap line) and the agent guide with canonical answers. |
 | `/sitemap.xml` | Home, static pages, and stored entries that are readable, with `en` / `zh-CN` / `x-default` hreflang alternates. |
+| `/detected` | Public list of detected, unclaimed adopters (never counted) with links to their result pages; linked from the home page and footer. |
 | `/feed.xml` | Atom feed of new claims (metadata only). |
 | `/og.png` | Site-wide 1200×630 social preview image (`pnpm og:build` regenerates it). |
 | `/71a5f90b28945f3e7f7d7c56dcbcdee6.txt` | IndexNow key file; `ci:sync` pings IndexNow when new claims appear (`SKIP_INDEXNOW=1` disables). |
