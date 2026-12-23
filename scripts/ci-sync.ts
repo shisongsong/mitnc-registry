@@ -80,6 +80,64 @@ function cardEntry(raw: any): Entry | null {
   return null;
 }
 
+
+interface GhSearchItem {
+  full_name?: string;
+  fork?: boolean;
+  repository?: { full_name?: string; fork?: boolean };
+}
+
+async function ghSearch(token: string, pathAndQuery: string): Promise<GhSearchItem[] | null> {
+  try {
+    const res = await fetch(`https://api.github.com${pathAndQuery}`, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Bearer ${token}`,
+        'user-agent': 'MITNCRegistryBot/1.0',
+        'x-github-api-version': '2022-11-28',
+      },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      console.warn(`  discovery ${res.status} on ${pathAndQuery.split('?')[0]}`);
+      return null;
+    }
+    const data = (await res.json()) as { items?: GhSearchItem[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch (err) {
+    console.warn(`  discovery failed: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}
+
+/**
+ * Find MITNC adopters on GitHub without a seed list: repos tagged topic:mitnc,
+ * popular repos mentioning MITNC-1.0, and LICENSE files containing the text.
+ * Only new candidates get scanned; candidates whose license is not an exact
+ * MITNC-1.0 match are dropped before import (see the discovered set below).
+ */
+async function discoverRepos(token: string): Promise<string[]> {
+  const queries: Array<{ path: string; fromCode?: boolean }> = [
+    { path: `/search/repositories?q=${encodeURIComponent('topic:mitnc')}&sort=stars&order=desc&per_page=60` },
+    { path: `/search/repositories?q=${encodeURIComponent('"MITNC-1.0" in:readme')}&sort=stars&order=desc&per_page=60` },
+    { path: `/search/code?q=${encodeURIComponent('"MITNC-1.0" filename:LICENSE')}&per_page=60`, fromCode: true },
+    { path: `/search/code?q=${encodeURIComponent('"MIT + NO CLAUDE" filename:LICENSE')}&per_page=60`, fromCode: true },
+  ];
+  const ids = new Set<string>();
+  for (const { path, fromCode } of queries) {
+    const items = await ghSearch(token, path);
+    for (const item of items ?? []) {
+      const repo = fromCode ? item.repository : item;
+      if (!repo || repo.fork) continue;
+      const full = repo.full_name;
+      if (!full || full.toLowerCase() === 'the-shop/mitnc') continue;
+      const parsed = parseInput(`https://github.com/${full}`);
+      if (parsed.kind === 'repo') ids.add(parsed.id);
+    }
+  }
+  return [...ids];
+}
+
 async function main(): Promise<void> {
   const syncStartedAt = new Date().toISOString();
   const seedPath = resolve(process.env.SEED_FILE ?? 'data/seed.txt');
@@ -116,8 +174,24 @@ async function main(): Promise<void> {
     }
   }
 
+  const discovered = new Set<string>();
+  const discoverLimit = Number(process.env.DISCOVER_LIMIT ?? '100');
+  const ghToken = process.env.SCAN_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
+  if (process.env.SKIP_DISCOVER !== '1' && discoverLimit > 0 && ghToken) {
+    const candidates = await discoverRepos(ghToken);
+    let added = 0;
+    for (const id of candidates) {
+      if (targets.has(id)) continue;
+      addRepo(id);
+      discovered.add(id);
+      added += 1;
+      if (added >= discoverLimit) break;
+    }
+    console.log(`Discovered ${candidates.length} candidate repo(s); scanning ${added} new target(s)`);
+  }
+
   const deps: ScannerDeps = {
-    github: new GitHub({ token: process.env.SCAN_GITHUB_TOKEN || undefined }),
+    github: new GitHub({ token: ghToken || undefined }),
     fetch: defaultSafeFetch,
     resolveTxt: (hostname) => resolveTxt(hostname),
     now: () => new Date(),
@@ -150,6 +224,13 @@ async function main(): Promise<void> {
       const state = result.ok
         ? `${result.facts.license_kind}${result.facts.claim ? `, @${result.facts.claim.login}` : ''}`
         : `error:${result.reason}`;
+      if (discovered.has(target.id)) {
+        const exact = result.ok && result.facts.license_kind === 'mitnc' && result.facts.mitnc_status === 'exact';
+        if (!exact) {
+          console.log(`  skip  ${target.id}  not an exact MITNC-1.0 license (${state})`);
+          continue;
+        }
+      }
       console.log(`  repo  ${target.id}  ${state}`);
       batch.push(result);
     } else {
